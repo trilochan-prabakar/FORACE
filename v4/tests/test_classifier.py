@@ -43,7 +43,7 @@ def test_divergence_without_gap_or_observed_event_abstains():
 
 def test_wrong_event_class_does_not_apply_blind_interval():
     scenario = next(s for s in default_scenarios() if s.name == "same-object-changed-in-gap")
-    result = classify(scenario.before, scenario.after, scenario.interval, event_class="attrib")
+    result = classify(scenario.before, scenario.after, scenario.interval, event_class="open")
     assert result.state is EvidenceState.UNATTRIBUTABLE
 
 
