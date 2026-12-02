@@ -20,6 +20,7 @@ FORACE V4 is a separate research track investigating whether inverse SQLite cumu
 ## Documents
 
 - [Phase 1 — Research Foundation and Problem Definition](phase-1-research-foundation.md)
+- [Prior-Art Register](prior-art-register.md)
 
 ## Research safeguards
 
