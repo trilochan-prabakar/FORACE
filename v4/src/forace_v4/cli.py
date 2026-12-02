@@ -69,16 +69,16 @@ def _watch(root: str, duration: float, output: str) -> int:
         raise ValueError("watch duration must be greater than zero")
     target = Path(output)
     target.parent.mkdir(parents=True, exist_ok=True)
-    before = scan_tree(root)
-    if before.errors:
-        raise RuntimeError("baseline inventory is incomplete; refusing to start watch: " + str(before.errors[:5]))
     event_rows = []
     observed_paths: set[str] = set()
     overflow_seen = False
     root_path = Path(root).absolute()
-    started = time.time()
-    last_trusted_event = started
     with InotifyCollector(root_path) as collector:
+        started = time.time()
+        before = scan_tree(root)
+        if before.errors:
+            raise RuntimeError("baseline inventory is incomplete; refusing to start watch: " + str(before.errors[:5]))
+        last_trusted_event = started
         watch_started = time.monotonic()
         while time.monotonic() - watch_started < duration:
             for event in collector.read(timeout=min(0.5, duration)):
@@ -94,6 +94,7 @@ def _watch(root: str, duration: float, output: str) -> int:
                     last_trusted_event = event.observed_at
                     if not (event.mask & IN_ISDIR) and event.mask & (IN_MODIFY | IN_ATTRIB):
                         observed_paths.add(event_path)
+        watched_directories = collector.watched_directories
     after = scan_tree(root)
     completed_at = time.time()
     interval = None
@@ -117,7 +118,7 @@ def _watch(root: str, duration: float, output: str) -> int:
     append_record(target, {
         "record_type": "watch_session", "root": str(root_path),
         "started_at": started, "completed_at": completed_at, "duration_seconds": duration,
-        "collector": "linux-inotify-recursive", "watched_directories": collector.watched_directories,
+        "collector": "linux-inotify-recursive", "watched_directories": watched_directories,
         "queue_overflow_seen": overflow_seen, "coverage_established": coverage_established,
         "pre_scan_errors": len(before.errors), "post_scan_errors": len(after.errors),
         "limitations": [
