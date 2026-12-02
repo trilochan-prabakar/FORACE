@@ -200,7 +200,7 @@ def verify_export(output_dir):
     directory = Path(output_dir)
     manifest_path = directory / "manifest.json"
     detached_path = directory / "manifest.sha256"
-    if not directory.is_dir() or not manifest_path.is_file() or not detached_path.is_file():
+    if (directory.is_symlink() or manifest_path.is_symlink() or detached_path.is_symlink()\n            or not directory.is_dir() or not manifest_path.is_file() or not detached_path.is_file()):
         return {"status": "invalid", "valid": False,
                 "message": "Export directory, manifest.json, or manifest.sha256 is missing"}
     try:
@@ -224,7 +224,7 @@ def verify_export(output_dir):
                 return {"status": "invalid", "valid": False,
                         "message": "Manifest contains an unsafe file path"}
             path = directory / name
-            if not path.is_file():
+            if path.is_symlink():\n                results[name] = {"status": "invalid", "reason": "symbolic link is not allowed"}\n                continue\n            if not path.is_file():
                 results[name] = {"status": "missing"}
                 continue
             digest = _sha256(path)
