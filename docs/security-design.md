@@ -10,8 +10,9 @@
   audit chain is already invalid.
 - Persist V2 scan lifecycle records and per-file observation manifests, including
   explicit partial and failed states; never turn a failed scan into a clean scan.
-- Keep dashboard reads read-only and display missing, invalid, or unverified
-  state without a success indicator.
+- Keep dashboard data-inspection connections read-only and display missing,
+  invalid, or unverified state without a success indicator. Treat explicit
+  Investigations actions as intentional writes that are audit-linked.
 - Keep demonstrations and evaluations isolated from project trust data and
   host configuration.
 
@@ -104,7 +105,13 @@ malicious; legitimate system software can use these bits.
 
 ## Database and dashboard controls
 
-- Dashboard reads use SQLite `mode=ro` and `PRAGMA query_only`.
+- Dashboard data-inspection paths use SQLite `mode=ro` and `PRAGMA query_only`.
+- The Investigations workspace is intentionally not read-only: explicit case
+  creation/updates, scan and finding associations, and analyst notes write to
+  SQLite in transactions with corresponding audit events. Evidence exports
+  write files to the operator-selected output directory.
+- Opening the dashboard does not run schema migrations; the CLI initializes
+  or migrates the V3 schema.
 - SQLite write connections refuse a database path that is itself a symbolic link.
 - Finding writes use parameterized SQL and one transaction with the audit row.
 - Audit appenders refuse to extend an invalid/error chain.

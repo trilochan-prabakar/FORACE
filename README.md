@@ -238,11 +238,15 @@ venv/bin/python -B -m streamlit run dashboard.py --server.address 127.0.0.1 --se
 ```
 
 Open `http://localhost:8501` in the Linux or Windows browser. If WSL does not
-open a browser automatically, copy the URL into the browser. The dashboard shows SQLite, baseline authentication, monitor status, scan
-history, observation manifest verification, and `results.csv`. The dashboard is
-read-only: initialize or migrate the V3 case schema with `python -m forace case-list --db <database-path>` before opening Investigations. Its Investigations
-workspace supports local case management, evidence timelines, scan comparisons,
-analyst notes and evidence exports. File Integrity is fixed to the project's
+open a browser automatically, copy the URL into the browser. The dashboard provides read-only views of SQLite status, baseline authentication,
+monitor status, scan history, observation-manifest verification, findings and
+evaluation results. The Investigations workspace is an explicit write-capable
+workflow: creating or updating cases, associating scans and findings, and adding
+analyst notes write to the selected SQLite database and its audit history. Export
+actions write evidence packages to the selected output directory. Opening the
+dashboard does not automatically run schema migrations; initialize or migrate
+the V3 case schema with `python -m forace case-list --db <database-path>` before
+opening Investigations. File Integrity is fixed to the project's
 `lab/` directory. Missing or invalid inputs are shown as such; the dashboard
 does not invent sample alerts. Its sections are Overview, Security Findings,
 File Integrity, Audit & Verification, Evaluation, Scan History, Investigations,
@@ -259,8 +263,10 @@ Run the full suite from the project root:
 venv/bin/python -B -m pytest -q -p no:cacheprovider
 ```
 
-Tests that change files or databases use temporary workspaces. Dashboard
-database access is read-only; schema migrations are performed by the CLI, not by the dashboard.
+Tests that change files or databases use temporary workspaces. Dashboard data
+inspection uses read-only database connections; explicit Investigations actions
+write case records and audit events, while export actions write report files.
+Schema migrations are performed by the CLI, not by the dashboard.
 
 ## Simulations and evaluation
 
@@ -354,7 +360,12 @@ HMAC-SHA256 authenticates the selected baseline using a locally stored, owner-on
 
 These mechanisms provide tamper evidence, not complete tamper prevention. An attacker with sufficient access to the local machine may modify the database, key, and audit records. The audit chain currently has no independent external trust anchor.
 
-The dashboard provides read-only views of stored data and has no authentication. Keep it bound to localhost. Simulations modify only disposable text fixtures and do not execute attack payloads.
+The dashboard's status, findings, history and evaluation views inspect stored data
+read-only. Its Investigations workspace deliberately performs database writes
+when the operator creates or updates cases, associates evidence, or appends notes;
+export actions create files in the selected output directory. The dashboard has no
+authentication. Keep it bound to localhost. Simulations modify only disposable
+text fixtures and do not execute attack payloads.
 
 ## Limitations
 
