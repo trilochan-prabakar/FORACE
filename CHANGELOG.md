@@ -13,7 +13,7 @@ All notable FORACE changes are documented here.
 - Verified case exports in JSON, HTML, and CSV with an artifact manifest and detached SHA-256 digest.
 - CLI commands for case management, timeline reconstruction, scan comparison, case verification, export, and export verification.
 - Dedicated Streamlit Investigations workspace.
-- Additive SQLite schema version 4; V1/V2 records are preserved and R01-R12 are unchanged.
+- Additive SQLite schema version 5 (from V2 schema version 4); V1/V2 records are preserved and R01-R12 are unchanged.
 
 ### Security and limitations
 - Export is refused when the source audit chain, observation ledger, or investigation records fail verification.
