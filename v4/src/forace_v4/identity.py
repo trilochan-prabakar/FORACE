@@ -10,7 +10,6 @@ import array
 import fcntl
 import os
 import platform
-import stat
 from pathlib import Path
 
 from .models import ObjectIdentity
@@ -32,6 +31,24 @@ def _mount_id(fd: int) -> int | None:
     return None
 
 
+def _filesystem_type(mount_id: int | None) -> str:
+    """Resolve the fd's filesystem type from mountinfo when available."""
+    if mount_id is None or platform.system() != "Linux":
+        return "unknown"
+    try:
+        with open("/proc/self/mountinfo", "r", encoding="utf-8") as handle:
+            for line in handle:
+                fields = line.rstrip("\n").split()
+                if not fields or fields[0] != str(mount_id) or "-" not in fields:
+                    continue
+                separator = fields.index("-")
+                if separator + 1 < len(fields):
+                    return fields[separator + 1]
+    except OSError:
+        pass
+    return "unknown"
+
+
 def inode_generation(fd: int) -> int | None:
     """Return inode generation if FS_IOC_GETVERSION is supported."""
     if platform.system() != "Linux":
@@ -44,14 +61,16 @@ def inode_generation(fd: int) -> int | None:
         return None
 
 
-def identity_from_fd(fd: int, filesystem: str = "unknown") -> ObjectIdentity:
+def identity_from_fd(fd: int, filesystem: str | None = None) -> ObjectIdentity:
     st = os.fstat(fd)
+    mount_id = _mount_id(fd)
+    fs_type = filesystem or _filesystem_type(mount_id)
     return ObjectIdentity(
         device=st.st_dev,
         inode=st.st_ino,
         generation=inode_generation(fd),
-        mount_id=_mount_id(fd),
-        filesystem=filesystem,
+        mount_id=mount_id,
+        filesystem=fs_type,
     )
 
 
@@ -60,6 +79,7 @@ def identity_from_path(path: str | os.PathLike[str]) -> ObjectIdentity:
     flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(Path(path), flags)
     try:
+        import stat
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             raise ValueError("identity adapter currently supports regular files only")
