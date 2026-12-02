@@ -141,12 +141,12 @@ def _watch(root: str, duration: float, output: str) -> int:
     if overflow_seen or dynamic_directory_seen or final_scan_activity_seen:
         interval = CollectorInterval(
             interval_id=f"inotify-gap-{os.getpid()}-{int(started * 1000)}",
-            start=started, end=max(completed_at, last_trusted_event),
+            start=last_trusted_event, end=max(completed_at, last_trusted_event),
             status=CollectorStatus.LOST if overflow_seen else CollectorStatus.UNKNOWN,
             reason=LossReason.QUEUE_OVERFLOW if overflow_seen else LossReason.UNKNOWN,
             source_id=f"inotify:{os.getpid()}", scope=str(root_path),
             covered_event_classes=("filesystem_state",),
-            evidence_ref=("inotify:IN_Q_OVERFLOW; conservative interval begins at watch start" if overflow_seen else "inotify:coverage_uncertainty; dynamic directory or final-scan activity observed"),
+            evidence_ref=("inotify:IN_Q_OVERFLOW; interval begins at last trusted event before loss detection (or watch start)" if overflow_seen else "inotify:coverage_uncertainty; dynamic directory or final-scan activity observed"),
         )
     coverage_established = not overflow_seen and not dynamic_directory_seen and not final_scan_activity_seen and not after.errors
     findings = reconcile(
