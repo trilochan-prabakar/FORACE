@@ -48,8 +48,8 @@ def _compare_loaded(before, after):
     after_complete = after_row["status"] == "completed"
     for path in paths:
         old, new = before_files.get(path), after_files.get(path)
-        old_blocked = not before_complete and (old is None or _path_blocked(path, before_errors))
-        new_blocked = not after_complete and (new is None or _path_blocked(path, after_errors))
+        old_blocked = before_row["status"] == "failed" or _path_blocked(path, before_errors)
+        new_blocked = after_row["status"] == "failed" or _path_blocked(path, after_errors)
         if old is None and new is not None:
             if old_blocked:
                 gaps.append({"file_path": path, "classification": "unknown",
