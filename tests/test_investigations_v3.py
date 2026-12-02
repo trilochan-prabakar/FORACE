@@ -13,7 +13,7 @@ from forace.investigations import (
     add_finding, add_note, add_scan, create_investigation,
     ensure_investigation_schema, update_investigation, verify_investigations,
 )
-from forace.observations import ensure_observation_schema, record_scan
+from forace.observations import ensure_observation_schema, record_failed_scan, record_scan
 from forace.store import initialize_database
 
 
@@ -238,10 +238,8 @@ def test_failed_later_scan_does_not_create_false_deletion(tmp_path):
         started_at_utc="2026-01-01T10:00:00+00:00",
         completed_at_utc="2026-01-01T10:00:01+00:00",
     )
-    failed = record_scan(
-        db, {"files": {}, "errors": {}}, trigger="reconciliation", mode="smart",
-        findings_count=0, started_at_utc="2026-01-01T10:05:00+00:00",
-        completed_at_utc="2026-01-01T10:05:01+00:00", status="failed",
+    failed = record_failed_scan(
+        db, trigger="reconciliation", mode="smart",
         error_message="Synthetic scan failure",
     )
     result = compare_scans(db, first["scan_id"], failed["scan_id"])
