@@ -32,6 +32,8 @@ pytest
 python -m forace_v4.cli demo
 python -m forace_v4.cli watch ./forace-lab --duration 60 --output results/live-watch.jsonl
 python -m forace_v4.cli verify-ledger results/live-watch.jsonl
+python -m forace_v4.cli simulate-telemetry --events 1000 --capacity 64 --drain-every 128 --seed 7
+python -m forace_v4.cli probe-identity /path/to/disposable-ext4-test-volume --iterations 5000
 ```
 
 On Windows PowerShell activate with `.venv\\Scripts\\Activate.ps1`. The synthetic classifier/evaluation engine is portable; the live identity adapter and no-follow observer are Linux-oriented.
@@ -44,9 +46,10 @@ On Windows PowerShell activate with `.venv\\Scripts\\Activate.ps1`. The syntheti
 - `src/forace_v4/inotify.py` — recursive Linux inotify event collection and queue-overflow recognition.
 - `src/forace_v4/observer.py` — safe regular-file observation and SHA-256 state.
 - `src/forace_v4/classifier.py` — deterministic four-state evidence classifier.
-- `src/forace_v4/ledger.py` — append-only JSONL evidence ledger with hash-chain verification.
+- `src/forace_v4/ledger.py` — fsynced JSONL evidence ledger with hash-chain verification (external anchoring is required against full-ledger rewrite).
 - `src/forace_v4/scenarios.py` — controlled synthetic ground-truth scenarios.
 - `src/forace_v4/evaluation.py` — metrics and baseline comparisons.
+- `src/forace_v4/telemetry.py` — seeded event generation and bounded-queue loss simulation.
 - `tests/` — unit and regression tests.
 - `docs/` — research model, architecture, experimental protocol, inotify adapter guide, telemetry simulator assumptions and limitations.
 
