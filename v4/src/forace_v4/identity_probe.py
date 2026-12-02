@@ -47,7 +47,7 @@ def probe_identity_reuse(root: str | os.PathLike[str], iterations: int = 1000) -
                 inode_reuse += 1
                 if previous is not None and identity.generation is not None and previous != identity.generation:
                     generation_distinguished += 1
-                elif previous == identity.generation:
+                elif previous is not None and identity.generation is not None and previous == identity.generation:
                     same_inode_same_generation += 1
             seen[identity.inode] = identity.generation
             path.unlink()
