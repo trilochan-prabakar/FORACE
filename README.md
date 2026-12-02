@@ -31,6 +31,7 @@ a hash-chained audit log, repeatable simulations, and a Streamlit dashboard.
 - [Simulations and evaluation](#simulations-and-evaluation)
 - [CLI reference](#cli-reference)
 - [Documentation](#documentation)
+- [V3 investigations](#v3-investigations)
 - [Testing](#testing)
 - [Limitations](#limitations)
 - [License](#license)
@@ -73,8 +74,9 @@ The project aims to:
 - HMAC-SHA256 baseline authentication using a 32-byte, owner-only key.
 - SQLite findings linked to their originating scan through `scan_id`, with sequential SHA-256 hash-chained audit records.
 - V2 scan lifecycle history with per-file SHA-256/metadata observations, explicit partial/failed scan states, and audit-linked manifest verification. Scan observations, findings, and their audit events are committed atomically.
-- Read-only Streamlit views for system status, findings, ATT&CK links, audit
-  events, and measured evaluation output.
+- V3 evidence-centric investigation cases grouping scans, findings and analyst notes; deterministic cross-scan comparison; chronological case timelines; and verified JSON, HTML and CSV exports with a detached SHA-256 manifest digest.
+- Streamlit dashboard views for system status, findings, ATT&CK links, audit
+  events, measured evaluation output, and a local investigation workspace.
 - Isolated attack and benign simulations, an evaluation CSV/report generator,
   and a repeatable temporary-workspace demonstration.
 
@@ -236,13 +238,14 @@ venv/bin/python -B -m streamlit run dashboard.py --server.address 127.0.0.1 --se
 ```
 
 Open `http://localhost:8501` in the Linux or Windows browser. If WSL does not
-open a browser automatically, copy the URL into the browser. The dashboard is
-read-only and shows SQLite, baseline authentication, monitor status, scan
-history, observation manifest verification, and `results.csv`. File Integrity is fixed to the project's `lab/` directory.
-Missing or invalid inputs are shown as such; the dashboard does not invent
-sample alerts. Its seven sections are Overview, Security Findings, File
-Integrity, Audit & Verification, Evaluation, Scan History, and Demo / About. The command
-binds the server to localhost. See
+open a browser automatically, copy the URL into the browser. The dashboard shows SQLite, baseline authentication, monitor status, scan
+history, observation manifest verification, and `results.csv`. Its Investigations
+workspace supports local case management, evidence timelines, scan comparisons,
+analyst notes and evidence exports. File Integrity is fixed to the project's
+`lab/` directory. Missing or invalid inputs are shown as such; the dashboard
+does not invent sample alerts. Its sections are Overview, Security Findings,
+File Integrity, Audit & Verification, Evaluation, Scan History, Investigations,
+and Demo / About. The command binds the server to localhost. See
 [dashboard operation](docs/phase5-dashboard-demo.md).
 
 ## Testing
@@ -302,6 +305,17 @@ See [evaluation methodology and results](docs/phase4-evaluation.md).
 | `venv/bin/python -B -m forace report` | Print stored finding rows as JSON | `--db` |
 | `venv/bin/python -B -m forace history` | List recent scan observations and verification status | `--limit`, `--db` |
 | `venv/bin/python -B -m forace verify-evidence` | Verify scan manifests against the audit chain | `--db` |
+| `venv/bin/python -B -m forace case-create --title TITLE` | Create an investigation case | `--description`, `--db` |
+| `venv/bin/python -B -m forace case-list` / `case-show ID` | List or inspect cases | `--limit`, `--db` |
+| `venv/bin/python -B -m forace case-add-scan ID SCAN` | Associate a recorded scan with a case | `--db` |
+| `venv/bin/python -B -m forace case-add-finding ID FINDING` | Associate a stored finding with a case | `--db` |
+| `venv/bin/python -B -m forace case-note ID --note TEXT` | Append an analyst note | `--db` |
+| `venv/bin/python -B -m forace case-update ID` | Update case title, description or status | `--title`, `--description`, `--status`, `--db` |
+| `venv/bin/python -B -m forace timeline ID` | Reconstruct a case timeline | `--db` |
+| `venv/bin/python -B -m forace compare-scans BEFORE AFTER` | Compare two ordered scans | `--db` |
+| `venv/bin/python -B -m forace verify-case ID` | Verify case and source evidence | `--db` |
+| `venv/bin/python -B -m forace export-case ID --output-dir DIR` | Export JSON, HTML and CSV evidence | `--db` |
+| `venv/bin/python -B -m forace verify-export DIR` | Verify exported artifact hashes and detached manifest digest | — |
 
 When omitted, storage defaults are `data/baseline.json`, the owner-only
 `data/baseline.key`, its detached signature `data/baseline.json.hmac`, and the
@@ -317,6 +331,7 @@ unchanged.
 ## Documentation
 
 - [V2 scan observation history](docs/v2-observation-history.md)
+- [V3 investigation workflow, data model, CLI and export verification](docs/v3-investigations.md)
 - [Architecture and data flow](docs/architecture.md)
 - [Detailed data flow](docs/data-flow.md)
 - [Threat model, security design, HMAC and hash chain](docs/security-design.md)
@@ -325,6 +340,10 @@ unchanged.
 - [Dashboard operation](docs/phase5-dashboard-demo.md)
 - [Timed project demo and presentation guide](docs/demo-guide.md)
 - [Final test and audit report](docs/final-test-report.md)
+
+## V3 investigations
+
+FORACE V3 adds lightweight investigation cases over the existing V2 evidence ledger. Cases associate scans, findings and append-only analyst notes. The timeline reconstructs only transitions observable between recorded scans; paths affected by scanner errors remain unknown rather than being labelled deleted. Verified cases can be exported as JSON, HTML and CSV with a SHA-256 manifest and detached manifest digest. Keep the detached digest separately if you need to detect replacement of the package and its manifest. This is not a digital signature or external trust anchor. See [V3 investigation documentation](docs/v3-investigations.md).
 
 ## Security model
 
@@ -348,6 +367,7 @@ The dashboard provides read-only views of stored data and has no authentication.
 - The Streamlit dashboard has no authentication. Keep it bound to localhost and do not expose it to an untrusted network.
 - Hash-only mode does not detect metadata-only changes such as SUID changes.
 - The evaluation set contains 20 synthetic attack scenarios covering R01–R12 and 10 benign scenarios. Additional monitoring edge cases and unsupported parser semantics remain outside the evaluation corpus; the evaluation does not estimate performance against real adversaries or production filesystems.
+- V3 investigation exports use a detached SHA-256 manifest, not a digital signature. The manifest digest must be retained independently to detect replacement of the complete package. Investigation timelines cannot reconstruct transient changes between scans.
 
 ## License
 

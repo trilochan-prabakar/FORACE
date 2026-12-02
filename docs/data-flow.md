@@ -54,3 +54,29 @@ read-only URI mode and `query_only`; baseline and audit code runs verification
 only. Evaluation is recalculated from `results.csv`. Missing or invalid sources
 produce explicit status/error UI; no example findings are added to make the
 screens look populated.
+
+## V3 investigation path
+
+```text
+V2 scan_runs + file_observations + observation_errors
+                    |
+          selected scans in a case
+                    |
+       deterministic adjacent-scan diff
+                    |
+       timeline + findings + analyst notes
+                    |
+     source audit / manifest / case verification
+                    |
+        JSON + HTML + CSV + SHA-256 manifest
+                    |
+          detached manifest digest
+```
+
+Case records, associations and notes are written with corresponding
+hash-chained audit events in one transaction. Comparisons use only the
+selected point-in-time observations. A path covered by a scanner error is
+reported as an observation gap, not a confirmed deletion. The export verifier
+checks each artifact against the manifest and the manifest against its
+detached digest. Keep that digest separately; the export is not digitally
+signed and has no external trust anchor.

@@ -18,6 +18,7 @@ from forace.paths import (
     PROJECT_ROOT, default_database_path, project_path,
 )
 from forace.observations import load_scan_history, verify_observation_history
+from forace.dashboard_investigations import render as render_investigations
 
 
 PAGES = [
@@ -27,6 +28,7 @@ PAGES = [
     ("Audit & Verification", "nav_audit_and_verification", "✓"),
     ("Evaluation", "nav_evaluation", "▥"),
     ("Scan History", "nav_scan_history", "◷"),
+    ("Investigations", "nav_investigations", "⌖"),
     ("Demo / About", "nav_demo_about", "ⓘ"),
 ]
 

@@ -129,3 +129,22 @@ FORACE/
 ├── results.csv               # Measured Phase 4 scenario output
 └── rules.yaml                # R01–R12 rule metadata
 ```
+
+## V3 investigation layer
+
+The V3 investigation layer is additive and consumes the V2 observation ledger.
+It does not duplicate scan evidence or replace the baseline, detector, or
+monitor. The modules are:
+
+| Module | Responsibility |
+|---|---|
+| `forace/investigations.py` | Case lifecycle, scan/finding associations, notes, schema v4, audit consistency |
+| `forace/investigation_analysis.py` | Path-scoped scan comparison and chronological case timeline |
+| `forace/investigation_evidence.py` | Source verification, JSON/HTML/CSV export, detached manifest digest, export verification |
+| `forace/dashboard_investigations.py` | Local Streamlit case workflow |
+
+Case mutations and their audit events share one SQLite transaction. The
+timeline derives transitions only from selected persisted scans. The export
+path refuses unverified source evidence and records SHA-256 hashes and byte
+sizes for each artifact. See [V3 investigations](v3-investigations.md) for
+the data model, workflow, commands and limitations.

@@ -1,0 +1,180 @@
+import json
+import sqlite3
+
+import pytest
+
+from forace.investigation_analysis import build_timeline, compare_scans
+from forace.investigation_evidence import (
+    export_investigation, verify_case_evidence, verify_export,
+)
+from forace.investigations import (
+    add_finding, add_note, add_scan, create_investigation,
+    ensure_investigation_schema, update_investigation, verify_investigations,
+)
+from forace.observations import ensure_observation_schema, record_scan
+from forace.store import initialize_database
+
+
+def _scan(path_digest, *, files=None, errors=None):
+    default = {
+        "etc/alpha.conf": {
+            "sha256": path_digest, "size": 10, "mode": 420,
+            "uid": 1000, "gid": 1000, "mtime_ns": 100,
+        }
+    }
+    return {"files": default if files is None else files, "errors": errors or {}}
+
+
+def _file(digest, mtime=100):
+    return {
+        "sha256": digest, "size": 10, "mode": 420,
+        "uid": 1000, "gid": 1000, "mtime_ns": mtime,
+    }
+
+
+def _database(tmp_path):
+    db = tmp_path / "forace.db"
+    initialize_database(db)
+    ensure_observation_schema(db)
+    ensure_investigation_schema(db)
+    return db
+
+
+def _two_scans(db):
+    finding = {
+        "file_path": "etc/alpha.conf", "change_type": "modified",
+        "rule_id": "R01", "severity": "High", "attack_id": "T1021.004",
+        "explanation": "Synthetic SSH root-login change",
+    }
+    first = record_scan(
+        db, _scan("a" * 64), trigger="manual", mode="smart", findings_count=1,
+        started_at_utc="2026-01-01T10:00:00+00:00",
+        completed_at_utc="2026-01-01T10:00:01+00:00",
+        finding_records=[{"finding": finding, "fingerprint": "f" * 64}],
+    )
+    second_files = {
+        "etc/alpha.conf": _file("b" * 64, 200),
+        "etc/new.conf": _file("c" * 64, 200),
+    }
+    second = record_scan(
+        db, {"files": second_files, "errors": {"etc/missing.conf": "Permission denied"}},
+        trigger="reconciliation", mode="smart", findings_count=0,
+        started_at_utc="2026-01-01T10:05:00+00:00",
+        completed_at_utc="2026-01-01T10:05:01+00:00",
+    )
+    return first, second
+
+
+def test_cross_scan_comparison_reconstructs_changes_and_gaps(tmp_path):
+    db = _database(tmp_path)
+    first, second = _two_scans(db)
+    result = compare_scans(db, first["scan_id"], second["scan_id"])
+    assert result["change_count"] == 2
+    assert {row["change"] for row in result["changes"]} == {"modified", "added"}
+    assert result["gap_count"] == 1
+    assert result["observation_gaps"][0]["file_path"] == "etc/missing.conf"
+
+
+def test_partial_scan_never_turns_unobserved_path_into_deletion(tmp_path):
+    db = _database(tmp_path)
+    first = record_scan(db, _scan("a" * 64), trigger="manual", mode="smart", findings_count=0,
+                        started_at_utc="2026-01-01T10:00:00+00:00",
+                        completed_at_utc="2026-01-01T10:00:01+00:00")
+    second = record_scan(db, {"files": {}, "errors": {"etc/alpha.conf": "Permission denied"}},
+                         trigger="reconciliation", mode="smart", findings_count=0,
+                         started_at_utc="2026-01-01T10:05:00+00:00",
+                         completed_at_utc="2026-01-01T10:05:01+00:00")
+    result = compare_scans(db, first["scan_id"], second["scan_id"])
+    assert not any(row["change"] == "deleted" for row in result["changes"])
+    assert result["observation_gaps"][0]["classification"] == "unknown"
+
+
+def test_case_records_are_audit_linked_and_timeline_has_provenance(tmp_path):
+    db = _database(tmp_path)
+    first, second = _two_scans(db)
+    case = create_investigation(db, "SSH configuration investigation", "Controlled synthetic scenario")
+    add_scan(db, case["id"], first["scan_id"])
+    add_scan(db, case["id"], second["scan_id"])
+    with sqlite3.connect(db) as connection:
+        finding_id = connection.execute("SELECT id FROM findings").fetchone()[0]
+    add_finding(db, case["id"], finding_id)
+    add_note(db, case["id"], "Observed an SSH configuration transition.")
+    update_investigation(db, case["id"], status="closed")
+    assert verify_investigations(db)["status"] == "valid"
+    evidence = verify_case_evidence(db, case["id"])
+    assert evidence["valid"] is True
+    timeline = build_timeline(db, case["id"])
+    assert timeline["scan_count"] == 2
+    assert timeline["finding_count"] == 1
+    assert any(row["event_type"] == "file_modified" for row in timeline["events"])
+    assert any(row["event_type"] == "analyst_note" for row in timeline["events"])
+
+
+def test_case_metadata_tampering_is_detected(tmp_path):
+    db = _database(tmp_path)
+    case = create_investigation(db, "Original title")
+    with sqlite3.connect(db) as connection:
+        connection.execute("UPDATE investigations SET title='Forged title' WHERE id=?", (case["id"],))
+    result = verify_investigations(db)
+    assert result["status"] == "invalid"
+
+
+def test_investigation_export_verifies_and_detects_artifact_tampering(tmp_path):
+    db = _database(tmp_path)
+    first, second = _two_scans(db)
+    case = create_investigation(db, "Export validation")
+    add_scan(db, case["id"], first["scan_id"])
+    add_scan(db, case["id"], second["scan_id"])
+    with sqlite3.connect(db) as connection:
+        finding_id = connection.execute("SELECT id FROM findings").fetchone()[0]
+    add_finding(db, case["id"], finding_id)
+    add_note(db, case["id"], "Evidence package test")
+    destination = tmp_path / "case-export"
+    result = export_investigation(db, case["id"], destination)
+    assert result["status"] == "exported"
+    assert {"case.json", "report.html", "timeline.csv", "manifest.json", "manifest.sha256"} == {
+        path.name for path in destination.iterdir()
+    }
+    assert verify_export(destination)["valid"] is True
+    package = json.loads((destination / "case.json").read_text(encoding="utf-8"))
+    assert package["format"] == "FORACE-INVESTIGATION"
+    (destination / "report.html").write_text("tampered", encoding="utf-8")
+    assert verify_export(destination)["valid"] is False
+
+
+def test_export_refuses_unverified_source_evidence(tmp_path):
+    db = _database(tmp_path)
+    first, _ = _two_scans(db)
+    case = create_investigation(db, "Tampered source")
+    add_scan(db, case["id"], first["scan_id"])
+    with sqlite3.connect(db) as connection:
+        connection.execute("UPDATE file_observations SET sha256=?", ("e" * 64,))
+    with pytest.raises(RuntimeError, match="unverified"):
+        export_investigation(db, case["id"], tmp_path / "must-not-exist")
+
+
+def test_export_verification_detects_manifest_replacement(tmp_path):
+    db = _database(tmp_path)
+    first, _ = _two_scans(db)
+    case = create_investigation(db, "Manifest tampering")
+    add_scan(db, case["id"], first["scan_id"])
+    destination = tmp_path / "case-export"
+    export_investigation(db, case["id"], destination)
+    (destination / "manifest.json").write_text("{}", encoding="utf-8")
+    assert verify_export(destination)["valid"] is False
+
+
+def test_cli_case_lifecycle_and_verification(tmp_path, capsys):
+    from forace.cli import main
+
+    db = tmp_path / "cli.db"
+    initialize_database(db)
+    ensure_observation_schema(db)
+    assert main(["case-create", "--title", "CLI investigation", "--db", str(db)]) == 0
+    created = json.loads(capsys.readouterr().out)
+    case_id = created["id"]
+    assert main(["case-note", case_id, "--note", "CLI note", "--db", str(db)]) == 0
+    capsys.readouterr()
+    assert main(["verify-case", case_id, "--db", str(db)]) == 0
+    verified = json.loads(capsys.readouterr().out)
+    assert verified["valid"] is True
