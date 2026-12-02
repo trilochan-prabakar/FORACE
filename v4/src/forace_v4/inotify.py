@@ -78,7 +78,7 @@ def parse_events(data: bytes, *, observed_at: float | None = None) -> list[Inoti
         end = offset + name_len
         if end > len(data):
             raise ValueError("truncated inotify event name")
-        raw_name = data[offset:end].split(b"\\0", 1)[0]
+        raw_name = data[offset:end].split(b"\0", 1)[0]
         name = os.fsdecode(raw_name) if raw_name else ""
         events.append(InotifyEvent(wd, mask, cookie, name, timestamp))
         offset = end
