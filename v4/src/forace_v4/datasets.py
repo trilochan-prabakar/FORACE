@@ -40,7 +40,8 @@ def generate_scenarios(count: int = 1000, seed: int = 7) -> list[Scenario]:
         before_path = f"{scope}/file"
         after_path = before_path
         inode = rng.randint(1000, 2**31 - 1)
-        generation = rng.randint(1, 2**31 - 1)
+        generation_before = rng.randint(1, 2**31 - 1)
+        generation_after = generation_before
         before_digest = _digest(f"{seed}:{index}:before")
         after_digest = before_digest
         before_mode = 0o600
@@ -60,11 +61,12 @@ def generate_scenarios(count: int = 1000, seed: int = 7) -> list[Scenario]:
             after_path = f"{scope}/renamed"
             event_class = "rename"
         elif case == "replacement":
-            generation += 1
+            generation_after += 1
             after_digest = _digest(f"{seed}:{index}:replacement")
             expected = EvidenceState.UNATTRIBUTABLE
         elif case == "weak_identity":
-            generation = None
+            generation_before = None
+            generation_after = None
             after_digest = _digest(f"{seed}:{index}:weak")
             expected = EvidenceState.UNATTRIBUTABLE
         elif case == "unexplained_divergence":
@@ -78,8 +80,8 @@ def generate_scenarios(count: int = 1000, seed: int = 7) -> list[Scenario]:
         elif case == "change_revert":
             expected = EvidenceState.BASELINE_CONSISTENT
 
-        identity_before = ObjectIdentity(2049, inode, generation, 1, "ext4")
-        identity_after = ObjectIdentity(2049, inode, generation, 1, "ext4")
+        identity_before = ObjectIdentity(2049, inode, generation_before, 1, "ext4")
+        identity_after = ObjectIdentity(2049, inode, generation_after, 1, "ext4")
         before = FileObservation(
             100.0,
             NamespaceEntry(before_path, identity_before),
