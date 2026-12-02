@@ -23,7 +23,7 @@ def probe_identity_reuse(root: str | os.PathLike[str], iterations: int = 1000) -
     if iterations < 1 or iterations > 100000:
         raise ValueError("iterations must be between 1 and 100000")
     temp_root = Path(tempfile.mkdtemp(prefix=".forace-identity-probe-", dir=base))
-    seen: dict[int, int | None] = {}
+    seen: dict[int, set[int]] = {}
     inode_reuse = 0
     generation_distinguished = 0
     same_inode_same_generation = 0
@@ -33,7 +33,7 @@ def probe_identity_reuse(root: str | os.PathLike[str], iterations: int = 1000) -
     try:
         for index in range(iterations):
             path = temp_root / f"probe-{index:06d}"
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
             try:
                 identity = identity_from_fd(fd)
             finally:
@@ -42,14 +42,16 @@ def probe_identity_reuse(root: str | os.PathLike[str], iterations: int = 1000) -
             device = identity.device
             if identity.generation is not None:
                 generation_available += 1
-            previous = seen.get(identity.inode, ...)
-            if previous is not ...:
+            previous_generations = seen.get(identity.inode)
+            if previous_generations is not None:
                 inode_reuse += 1
-                if previous is not None and identity.generation is not None and previous != identity.generation:
-                    generation_distinguished += 1
-                elif previous is not None and identity.generation is not None and previous == identity.generation:
+                if identity.generation is not None and identity.generation in previous_generations:
                     same_inode_same_generation += 1
-            seen[identity.inode] = identity.generation
+                elif identity.generation is not None and previous_generations:
+                    generation_distinguished += 1
+            seen.setdefault(identity.inode, set())
+            if identity.generation is not None:
+                seen[identity.inode].add(identity.generation)
             path.unlink()
         return {
             "platform": platform.platform(),
