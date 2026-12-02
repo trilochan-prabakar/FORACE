@@ -16,7 +16,7 @@ def _proposed(scenario: Scenario) -> EvidenceState:
         scenario.interval,
         observed_change=(scenario.expected is EvidenceState.OBSERVED_MODIFIED),
         coverage_established=(scenario.expected is EvidenceState.OBSERVED_MODIFIED),
-        event_class="close_write",
+        event_class=scenario.event_class,
     ).state
 
 
@@ -31,7 +31,7 @@ def run_evaluation(scenarios: list[Scenario] | None = None) -> dict[str, Any]:
             scenario.interval,
             observed_change=(scenario.expected is EvidenceState.OBSERVED_MODIFIED),
             coverage_established=(scenario.expected is EvidenceState.OBSERVED_MODIFIED),
-            event_class="close_write",
+            event_class=scenario.event_class,
         )
         correct = result.state is scenario.expected
         counts[f"expected:{scenario.expected.value}"] += 1
