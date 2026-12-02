@@ -10,7 +10,7 @@ from pathlib import Path
 from .classifier import classify
 from .datasets import generate_scenarios
 from .evaluation import compare_baselines, run_evaluation
-from .inotify import IN_ATTRIB, IN_MODIFY, IN_ISDIR, InotifyCollector
+from .inotify import IN_ATTRIB, IN_CREATE, IN_MODIFY, IN_ISDIR, IN_MOVED_TO, InotifyCollector
 from .inventory import scan_tree
 from .ledger import append_record, verify_ledger
 from .models import CollectorInterval, CollectorStatus, EvidenceState, LossReason
@@ -72,6 +72,7 @@ def _watch(root: str, duration: float, output: str) -> int:
     event_rows = []
     observed_paths: set[str] = set()
     overflow_seen = False
+    dynamic_directory_seen = False
     root_path = Path(root).absolute()
     with InotifyCollector(root_path) as collector:
         started = time.time()
@@ -107,7 +108,9 @@ def _watch(root: str, duration: float, output: str) -> int:
                 })
                 if event.overflow:
                     overflow_seen = True
-                elif not overflow_seen:
+                if event.mask & IN_ISDIR and event.mask & (IN_CREATE | IN_MOVED_TO):
+                    dynamic_directory_seen = True
+                if not overflow_seen and not dynamic_directory_seen:
                     last_trusted_event = event.observed_at
                     if not (event.mask & IN_ISDIR) and event.mask & (IN_MODIFY | IN_ATTRIB):
                         observed_paths.add(event_path)
@@ -115,16 +118,17 @@ def _watch(root: str, duration: float, output: str) -> int:
     after = scan_tree(root)
     completed_at = time.time()
     interval = None
-    if overflow_seen and not after.errors:
+    if (overflow_seen or dynamic_directory_seen) and not after.errors:
         interval = CollectorInterval(
-            interval_id=f"inotify-overflow-{os.getpid()}-{int(started * 1000)}",
+            interval_id=f"inotify-gap-{os.getpid()}-{int(started * 1000)}",
             start=started, end=max(completed_at, last_trusted_event),
-            status=CollectorStatus.LOST, reason=LossReason.QUEUE_OVERFLOW,
+            status=CollectorStatus.LOST if overflow_seen else CollectorStatus.UNKNOWN,
+            reason=LossReason.QUEUE_OVERFLOW if overflow_seen else LossReason.UNKNOWN,
             source_id=f"inotify:{os.getpid()}", scope=str(root_path),
             covered_event_classes=("filesystem_state",),
-            evidence_ref="inotify:IN_Q_OVERFLOW; conservative interval begins at watch start",
+            evidence_ref=("inotify:IN_Q_OVERFLOW; conservative interval begins at watch start" if overflow_seen else "inotify:dynamic_directory_watch_added; conservative session-wide uncertainty"),
         )
-    coverage_established = not overflow_seen and not after.errors
+    coverage_established = not overflow_seen and not dynamic_directory_seen and not after.errors
     findings = reconcile(
         before.observations, after.observations, [interval] if interval else [],
         event_class="filesystem_state", observed_paths=observed_paths,
@@ -136,7 +140,8 @@ def _watch(root: str, duration: float, output: str) -> int:
         "record_type": "watch_session", "root": str(root_path),
         "started_at": started, "completed_at": completed_at, "duration_seconds": duration,
         "collector": "linux-inotify-recursive", "watched_directories": watched_directories,
-        "queue_overflow_seen": overflow_seen, "coverage_established": coverage_established,
+        "queue_overflow_seen": overflow_seen, "dynamic_directory_seen": dynamic_directory_seen,
+        "coverage_established": coverage_established,
         "pre_scan_errors": len(before.errors), "post_scan_errors": len(after.errors),
         "limitations": [
             "inotify does not identify the process or actor responsible for a change",
@@ -165,6 +170,7 @@ def _watch(root: str, duration: float, output: str) -> int:
         })
     result = {
         "ledger": str(target), "events": len(event_rows), "queue_overflow_seen": overflow_seen,
+        "dynamic_directory_seen": dynamic_directory_seen,
         "coverage_established": coverage_established, "findings": len(findings),
         "pre_scan_errors": len(before.errors), "post_scan_errors": len(after.errors),
         "verification": verify_ledger(target),
