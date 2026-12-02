@@ -175,13 +175,11 @@ def export_investigation(db_path, investigation_id, output_dir):
         }
         manifest_path = temporary / "manifest.json"
         manifest_path.write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "
-", encoding="utf-8"
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
         detached = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
         (temporary / "manifest.sha256").write_text(
-            detached + "  manifest.json
-", encoding="ascii"
+            detached + "  manifest.json\n", encoding="ascii"
         )
         if destination.exists():
             destination.rmdir()
