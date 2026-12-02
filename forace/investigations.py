@@ -378,7 +378,7 @@ def verify_investigations(db_path):
             if case_id not in latest_state:
                 return {"status": "invalid", "valid": False,
                         "message": "Update audit event references an unknown investigation"}
-            latest_state[case_id] = item
+            latest_state[case_id].update(item)
         current_state = {
             case_id: {
                 "investigation_id": case_id, "title": row["title"],
