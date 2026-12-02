@@ -42,6 +42,33 @@ presented as additional detection-rate evidence. Production effectiveness
 still requires separately designed host snapshots and operational trials
 under a documented authorization and privacy process.
 
+
+
+## Corpus construction and rule-tuning disclosure
+
+The 20 attack and 10 benign scenarios are a **synthetic regression corpus**,
+not an independently held-out benchmark. The scenarios exercise the supported
+R01–R12 rule set and selected syntax/formatting variants. The rules and corpus
+were developed within the same project workflow; the current repository does
+not provide a dated, independently sealed corpus proving that every scenario
+was authored before the corresponding detector rule. We therefore do not
+claim protection from rule-to-corpus tuning or independent generalization.
+
+The evaluation runner does provide narrower reproducibility controls:
+each scenario starts from a fresh copy of the synthetic lab, receives a newly
+generated baseline and HMAC key, is authenticated before modification, and is
+evaluated from the same post-change scan in smart and hash-only modes. Scenario
+outputs are recorded individually and aggregate metrics are recalculated from
+the generated rows. These controls prevent cross-scenario contamination and
+make the comparison repeatable; they do **not** make the corpus independent.
+
+A stronger future evaluation should define and freeze an additional scenario
+set before implementing or adjusting the corresponding detection logic, keep
+the expected outcomes separate during development, and ideally include
+authorized real-host snapshots reviewed by an independent evaluator. Until
+that work is completed, present the published numbers only as results on the
+current synthetic regression corpus.
+
 ## Experimental limits
 
 The corpus remains deliberately synthetic: 20 attack scenarios exercise R01–R12 with selected syntax variants, alongside 10 benign edits. It is a repeatable regression corpus, not a representative sample of production host activity. R05 uses a static list of suspicious command markers. These results measure the current rule implementation against its own supported scenarios; they are not a real-world effectiveness estimate. The synthetic account/key/service/log data is not usable on a host, and no crontab or service command is executed. Every scenario starts from a fresh copy and a newly authenticated baseline, so one scenario cannot contaminate another.
