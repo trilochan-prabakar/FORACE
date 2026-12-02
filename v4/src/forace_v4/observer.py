@@ -36,6 +36,10 @@ def observe_file(path: str | os.PathLike[str], *, source: str = "live") -> FileO
             and before.st_ino == after.st_ino
             and before.st_size == after.st_size
             and before.st_mtime_ns == after.st_mtime_ns
+            and getattr(before, "st_ctime_ns", None) == getattr(after, "st_ctime_ns", None)
+            and stat.S_IMODE(before.st_mode) == stat.S_IMODE(after.st_mode)
+            and getattr(before, "st_uid", None) == getattr(after, "st_uid", None)
+            and getattr(before, "st_gid", None) == getattr(after, "st_gid", None)
         )
         if not stable:
             raise RuntimeError("file changed while being observed; retry required")
@@ -47,6 +51,7 @@ def observe_file(path: str | os.PathLike[str], *, source: str = "live") -> FileO
             mtime_ns=after.st_mtime_ns,
             uid=getattr(after, "st_uid", None),
             gid=getattr(after, "st_gid", None),
+            ctime_ns=getattr(after, "st_ctime_ns", None),
         )
         return FileObservation(
             observed_at=time.time(),
