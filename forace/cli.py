@@ -10,7 +10,7 @@ from pathlib import Path
 
 from forace.auth import generate_key, load_authenticated_baseline, load_key, sign_baseline
 from forace.baseline import create_baseline, save_baseline
-from forace.detection import compare_scans
+from forace.detection import compare_scans as compare_baseline_scans
 from forace.monitor import IntegrityMonitor
 from forace.monitor_status import clear_monitor_status, write_monitor_status
 from forace.paths import (
@@ -178,7 +178,7 @@ def _verify(args):
     if Path(baseline["root_directory"]).resolve() != root:
         raise ValueError("Authenticated baseline root does not match --lab")
     current = scan_directory(root)
-    findings = compare_scans(baseline, current, mode=args.mode)
+    findings = compare_baseline_scans(baseline, current, mode=args.mode)
     print(json.dumps({"mode": args.mode, "findings": findings, "scan_errors": current["errors"], "audit": audit}, indent=2))
     if current["errors"]:
         return 3
