@@ -118,7 +118,7 @@ def _watch(root: str, duration: float, output: str) -> int:
     after = scan_tree(root)
     completed_at = time.time()
     interval = None
-    if (overflow_seen or dynamic_directory_seen) and not after.errors:
+    if overflow_seen or dynamic_directory_seen:
         interval = CollectorInterval(
             interval_id=f"inotify-gap-{os.getpid()}-{int(started * 1000)}",
             start=started, end=max(completed_at, last_trusted_event),
@@ -130,7 +130,7 @@ def _watch(root: str, duration: float, output: str) -> int:
         )
     coverage_established = not overflow_seen and not dynamic_directory_seen and not after.errors
     findings = reconcile(
-        before.observations, after.observations, [interval] if interval else [],
+        before.observations, after.observations, [interval] if interval and not after.errors else [],
         event_class="filesystem_state", observed_paths=observed_paths,
         coverage_established=coverage_established,
     )
