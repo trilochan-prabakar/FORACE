@@ -25,3 +25,4 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: pytest -q
       - run: python -m forace_v4.cli evaluate
+      - run: python -m forace_v4.cli evaluate --generated 1000 --seed 42
