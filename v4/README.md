@@ -30,6 +30,8 @@ python -m venv .venv
 python -m pip install -e ".[dev]"
 pytest
 python -m forace_v4.cli demo
+python -m forace_v4.cli watch ./forace-lab --duration 60 --output results/live-watch.jsonl
+python -m forace_v4.cli verify-ledger results/live-watch.jsonl
 ```
 
 On Windows PowerShell activate with `.venv\\Scripts\\Activate.ps1`. The synthetic classifier/evaluation engine is portable; the live identity adapter and no-follow observer are Linux-oriented.
@@ -38,13 +40,14 @@ On Windows PowerShell activate with `.venv\\Scripts\\Activate.ps1`. The syntheti
 
 - `src/forace_v4/models.py` — typed evidence, identity, observation and interval models.
 - `src/forace_v4/identity.py` — Linux filesystem identity acquisition, including best-effort inode generation.
+- `src/forace_v4/inotify.py` — recursive Linux inotify event collection and queue-overflow recognition.
 - `src/forace_v4/observer.py` — safe regular-file observation and SHA-256 state.
 - `src/forace_v4/classifier.py` — deterministic four-state evidence classifier.
 - `src/forace_v4/ledger.py` — append-only JSONL evidence ledger with hash-chain verification.
 - `src/forace_v4/scenarios.py` — controlled synthetic ground-truth scenarios.
 - `src/forace_v4/evaluation.py` — metrics and baseline comparisons.
 - `tests/` — unit and regression tests.
-- `docs/` — research model, architecture, experimental protocol and limitations.
+- `docs/` — research model, architecture, experimental protocol, inotify adapter guide and limitations.
 
 ## Important identity caveat
 
@@ -71,8 +74,8 @@ The prototype does not yet claim support for every filesystem, mount namespace, 
 
 ## Current limitations
 
-- Collector health is represented by explicit interval records; a production collector adapter is not yet included.
-- The synthetic harness supplies ground truth; real event-stream loss needs a separately validated collector integration.
+- The initial Linux inotify adapter is included, but it is a research collector rather than a complete forensic audit source.
+- The synthetic harness supplies ground truth; the live inotify adapter still needs controlled loss-injection and filesystem-specific validation.
 - Inode-generation retrieval is best-effort and platform/filesystem dependent.
 - The first classifier version handles one pre-gap and one post-gap observation per object/entry. Multi-gap temporal aggregation is future work.
 - Hash equality proves endpoint content equality only, not absence of intermediate changes.
