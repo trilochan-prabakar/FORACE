@@ -106,7 +106,9 @@ def create_investigation(db_path, title, description=""):
         )
         _event(connection, "investigation_created", {
             "investigation_id": case_id, "title": title.strip(),
-            "description": description, "status": "open",\n            "created_at_utc": now, "updated_at_utc": now,\n        }, now)
+            "description": description, "status": "open",
+            "created_at_utc": now, "updated_at_utc": now,
+        }, now)
         connection.commit()
         return get_investigation(db_path, case_id)
     except BaseException:
@@ -143,7 +145,8 @@ def add_scan(db_path, case_id, scan_id):
             "UPDATE investigations SET updated_at_utc=? WHERE id=?", (now, case_id)
         )
         _event(connection, "investigation_scan_added", {
-            "investigation_id": case_id, "scan_id": scan_id, "added_at_utc": now,\n        }, now)
+            "investigation_id": case_id, "scan_id": scan_id, "added_at_utc": now,
+        }, now)
         connection.commit()
         return get_investigation(db_path, case_id)
     except BaseException:
@@ -175,7 +178,8 @@ def add_finding(db_path, case_id, finding_id):
         )
         _event(connection, "investigation_finding_added", {
             "investigation_id": case_id, "finding_id": finding_id,
-            "scan_id": finding["scan_id"], "added_at_utc": now,\n        }, now)
+            "scan_id": finding["scan_id"], "added_at_utc": now,
+        }, now)
         connection.commit()
         return get_investigation(db_path, case_id)
     except BaseException:
@@ -202,7 +206,8 @@ def add_note(db_path, case_id, note):
         )
         _event(connection, "investigation_note_added", {
             "investigation_id": case_id, "note_id": cursor.lastrowid,
-            "note": note.strip(), "created_at_utc": now,\n        }, now)
+            "note": note.strip(), "created_at_utc": now,
+        }, now)
         connection.commit()
         return get_investigation(db_path, case_id)
     except BaseException:
@@ -239,7 +244,9 @@ def update_investigation(db_path, case_id, *, title=None, description=None, stat
         )
         _event(connection, "investigation_updated", {
             "investigation_id": case_id, "title": new_title,
-            "description": new_description, "status": new_status,\n            "updated_at_utc": now,\n        }, now)
+            "description": new_description, "status": new_status,
+            "updated_at_utc": now,
+        }, now)
         connection.commit()
         return get_investigation(db_path, case_id)
     except BaseException:
@@ -345,7 +352,10 @@ def verify_investigations(db_path):
         # subsequent update events; this detects edits that bypassed the audit log.
         latest_state = {
             case_id: {
-                "investigation_id": case_id, "title": item.get("title"),\n                "description": item.get("description"), "status": item.get("status"),\n                "created_at_utc": item.get("created_at_utc"),\n                "updated_at_utc": item.get("updated_at_utc"),
+                "investigation_id": case_id, "title": item.get("title"),
+                "description": item.get("description"), "status": item.get("status"),
+                "created_at_utc": item.get("created_at_utc"),
+                "updated_at_utc": item.get("updated_at_utc"),
             }
             for case_id, item in created_by_id.items()
         }
@@ -357,7 +367,10 @@ def verify_investigations(db_path):
             latest_state[case_id] = item
         current_state = {
             case_id: {
-                "investigation_id": case_id, "title": row["title"],\n                "description": row["description"], "status": row["status"],\n                "created_at_utc": row["created_at_utc"],\n                "updated_at_utc": row["updated_at_utc"],
+                "investigation_id": case_id, "title": row["title"],
+                "description": row["description"], "status": row["status"],
+                "created_at_utc": row["created_at_utc"],
+                "updated_at_utc": row["updated_at_utc"],
             }
             for case_id, row in current_cases.items()
         }
@@ -367,7 +380,8 @@ def verify_investigations(db_path):
 
         expected = {
             "investigation_scan_added": [
-                {"investigation_id": r["investigation_id"], "scan_id": r["scan_id"],\n                 "added_at_utc": r["added_at_utc"]}
+                {"investigation_id": r["investigation_id"], "scan_id": r["scan_id"],
+                 "added_at_utc": r["added_at_utc"]}
                 for r in connection.execute("SELECT * FROM investigation_scans")
             ],
             "investigation_finding_added": [
