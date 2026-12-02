@@ -32,8 +32,8 @@ Linux ext4 exposes inode generation through `FS_IOC_GETVERSION`; this is filesys
 
 - [x] Targeted prior-art screening and candidate refinement
 - [x] Phase 1 — Formal research specification and novelty boundary
-- [x] Phase 2 — Identity, interval and evidence-state model (prototype baseline)
-- [ ] Phase 3 — Ground-truth dataset and telemetry-degradation harness
+- [x] Phase 2 — Identity, interval and evidence-state model (prototype baseline, Linux identity adapter and bounded reuse probe)
+- [ ] Phase 3 — Ground-truth dataset and telemetry-degradation harness (synthetic generator and queue-loss simulator implemented; empirical workload corpus and validated live loss injection remain)
 - [x] Phase 4 — Deterministic evidence engine (prototype baseline)
 - [ ] Phase 5 — Optional ML investigation (only if it adds measurable value)
 - [ ] Phase 6 — Comparative evaluation and ablations
@@ -60,6 +60,19 @@ Linux ext4 exposes inode generation through `FS_IOC_GETVERSION`; this is filesys
 
 ## Implementation status (2 December 2026)
 
-A runnable prototype now exists in the [v4/ implementation subtree](../../tree/v4/identity-continuity-research/v4). It includes typed identity/evidence models, Linux observation and inventory scanning, collector-health interval lifecycle, path/identity reconciliation, a four-state classifier, a tamper-evident JSONL ledger, fixed and seeded synthetic datasets, comparative baselines, tests and GitHub Actions CI.
+A runnable prototype now exists in the [v4/ implementation subtree](../../tree/v4/identity-continuity-research/v4). It includes typed identity/evidence models, Linux observation and inventory scanning, a recursive inotify adapter, queue-overflow and dynamic-watch uncertainty handling, collector-health intervals, path/identity reconciliation, a four-state classifier, a hash-chained JSONL ledger, fixed and seeded synthetic datasets, a bounded-queue loss simulator, comparative baselines, a bounded inode-reuse probe, tests and GitHub Actions CI.
 
-The synthetic harness is not a real collector-loss dataset. The following remain open: a live event collector with measured loss signals, validated ext4 inode-generation experiments, broader baseline implementations, multi-gap aggregation, and full empirical evaluation. Do not treat synthetic correctness as production accuracy or as proof of research novelty.
+The inotify adapter is implemented but has not yet been validated by the user on the intended ext4 environment or under a measured real queue-overflow event. The synthetic harness is not a real collector-loss dataset. Remaining work includes a ground-truth workload corpus, controlled ext4 inode-reuse experiments, measured inotify overflow validation, stronger baseline implementations, multi-gap aggregation, adversarial testing and full empirical evaluation. Do not treat synthetic correctness as production accuracy or as proof of research novelty.
+
+
+## Current live-collector commands
+
+~~~bash
+cd v4
+python -m pip install -e ".[dev]"
+python -m forace_v4.cli watch ./forace-lab --duration 60 --output results/live-watch.jsonl
+python -m forace_v4.cli verify-ledger results/live-watch.jsonl
+python -m forace_v4.cli probe-identity /path/to/disposable-ext4-test-volume --iterations 5000
+~~~
+
+The inotify watch and identity probe are research tools. Run them only against a disposable lab directory and a test volume you control. A probe that does not observe inode reuse is inconclusive.
