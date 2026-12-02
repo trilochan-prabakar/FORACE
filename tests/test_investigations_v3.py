@@ -1,5 +1,7 @@
+import ast
 import json
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -178,3 +180,29 @@ def test_cli_case_lifecycle_and_verification(tmp_path, capsys):
     assert main(["verify-case", case_id, "--db", str(db)]) == 0
     verified = json.loads(capsys.readouterr().out)
     assert verified["valid"] is True
+
+
+def test_dashboard_routes_investigations_to_v3_workspace():
+    dashboard_path = Path(__file__).resolve().parents[1] / "dashboard.py"
+    tree = ast.parse(dashboard_path.read_text(encoding="utf-8"))
+    main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
+    routes = [
+        node for node in ast.walk(main)
+        if isinstance(node, ast.If)
+        and isinstance(node.test, ast.Compare)
+        and isinstance(node.test.left, ast.Name)
+        and node.test.left.id == "page"
+        and any(isinstance(value, ast.Constant) and value.value == "Investigations"
+                for value in node.test.comparators)
+    ]
+    assert len(routes) == 1
+    assert any(
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Call)
+        and isinstance(statement.value.func, ast.Name)
+        and statement.value.func.id == "render_investigations"
+        and len(statement.value.args) == 1
+        and isinstance(statement.value.args[0], ast.Name)
+        and statement.value.args[0].id == "db_path"
+        for statement in routes[0].body
+    )
