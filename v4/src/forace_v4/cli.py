@@ -78,6 +78,23 @@ def _watch(root: str, duration: float, output: str) -> int:
         before = scan_tree(root)
         if before.errors:
             raise RuntimeError("baseline inventory is incomplete; refusing to start watch: " + str(before.errors[:5]))
+        # The inventory scan is not an atomic filesystem snapshot. If activity
+        # occurred while establishing the baseline, refuse this run rather
+        # than claim a clean starting point.
+        setup_events = []
+        while True:
+            batch = collector.read(timeout=0)
+            if not batch:
+                break
+            setup_events.extend(batch)
+            if len(setup_events) > 10000:
+                raise RuntimeError("filesystem too active to establish a stable baseline; retry on a quiet lab tree")
+        if setup_events:
+            raise RuntimeError(
+                "filesystem activity occurred during baseline capture; "
+                "retry against a quiet controlled lab directory"
+            )
+        started = time.time()
         last_trusted_event = started
         watch_started = time.monotonic()
         while time.monotonic() - watch_started < duration:
