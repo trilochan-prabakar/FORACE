@@ -82,9 +82,15 @@ IDs above are examples; use IDs returned by the local database. A finding with
 scan provenance can only be added after its source scan is associated with the
 case; this keeps the case export internally consistent. The dashboard provides
 the same case creation, association, timeline, notes and export workflow under
-**Investigations**. The dashboard does not run migrations or write to the database;
-run `python -m forace case-list --db <database-path>` once to initialize the V3
-schema before opening the Investigations workspace.
+**Investigations**. The dashboard does not run schema migrations: it checks the
+selected database schema through a read-only connection and displays setup guidance
+when V3 is not initialized. Once per database, initialize or migrate the V3 schema
+from the project root with `python -m forace case-list --db <database-path>` before
+using Investigations. After initialization, explicit case actions (create/update a
+case, associate scans or findings, and append notes) write to SQLite and the existing
+audit chain in transactions. Export actions write the requested evidence package
+to the selected output directory. Opening the dashboard and using its status,
+findings, history, audit and evaluation views do not perform these writes.
 
 ## Export format and verification
 
@@ -126,5 +132,13 @@ does not provide an external trusted timestamp or immutable storage.
 
 The V3 tests cover deterministic cross-scan changes, partial-scan uncertainty,
 case audit consistency, direct case-record tampering, export verification,
-manifest tampering, and refusal to export when source evidence is invalid.
-The existing V1/V2 test suite and Python 3.11/3.12 CI matrix remain required.
+manifest tampering, and refusal to export when source evidence is invalid. The
+full repository suite also retains V1/V2 regression coverage and runs on Python
+3.11 and 3.12.
+
+The V3.0.0 release commit was validated by GitHub Actions run [#76](https://github.com/trilochan-prabakar/FORACE/actions/runs/46811773629):
+**238 tests passed on Python 3.11** and **238 tests passed on Python 3.12**.
+The workflow also completed dependency installation, `pip check`, and Python
+compilation before running pytest. This is CI evidence for the tested Linux
+runners and Python versions, not a claim of exhaustive platform or security
+validation.
