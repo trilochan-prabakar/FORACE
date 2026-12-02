@@ -3,14 +3,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import time
 from pathlib import Path
 
 from .classifier import classify
 from .datasets import generate_scenarios
 from .evaluation import compare_baselines, run_evaluation
+from .inotify import IN_ATTRIB, IN_MODIFY, IN_ISDIR, InotifyCollector
 from .inventory import scan_tree
 from .ledger import append_record, verify_ledger
-from .models import EvidenceState
+from .models import CollectorInterval, CollectorStatus, EvidenceState, LossReason
+from .reconcile import reconcile
 from .scenarios import default_scenarios
 
 
@@ -22,35 +26,20 @@ def _demo(output: str) -> int:
     for scenario in default_scenarios():
         observed = scenario.expected is EvidenceState.OBSERVED_MODIFIED
         classification = classify(
-            scenario.before,
-            scenario.after,
-            scenario.interval,
-            observed_change=observed,
-            coverage_established=observed,
+            scenario.before, scenario.after, scenario.interval,
+            observed_change=observed, coverage_established=observed,
             event_class=scenario.event_class,
         )
         payload = {
-            "scenario": scenario.name,
-            "ground_truth": scenario.expected.value,
-            "description": scenario.description,
-            "classification": classification.to_dict(),
-            "before": {
-                "path": scenario.before.entry.path,
-                "identity": scenario.before.identity.to_dict(),
-                "state": scenario.before.state.to_dict(),
-                "observed_at": scenario.before.observed_at,
-            },
-            "after": {
-                "path": scenario.after.entry.path,
-                "identity": scenario.after.identity.to_dict(),
-                "state": scenario.after.state.to_dict(),
-                "observed_at": scenario.after.observed_at,
-            },
+            "scenario": scenario.name, "ground_truth": scenario.expected.value,
+            "description": scenario.description, "classification": classification.to_dict(),
+            "before": {"path": scenario.before.entry.path, "identity": scenario.before.identity.to_dict(),
+                       "state": scenario.before.state.to_dict(), "observed_at": scenario.before.observed_at},
+            "after": {"path": scenario.after.entry.path, "identity": scenario.after.identity.to_dict(),
+                      "state": scenario.after.state.to_dict(), "observed_at": scenario.after.observed_at},
             "interval": None if scenario.interval is None else {
-                "interval_id": scenario.interval.interval_id,
-                "start": scenario.interval.start,
-                "end": scenario.interval.end,
-                "status": scenario.interval.status.value,
+                "interval_id": scenario.interval.interval_id, "start": scenario.interval.start,
+                "end": scenario.interval.end, "status": scenario.interval.status.value,
                 "reason": scenario.interval.reason.value if scenario.interval.reason else None,
                 "scope": scenario.interval.scope,
                 "covered_event_classes": list(scenario.interval.covered_event_classes),
@@ -64,19 +53,107 @@ def _demo(output: str) -> int:
 def _scan(root: str) -> int:
     inventory = scan_tree(root)
     print(json.dumps({
-        "root": inventory.root,
-        "observation_count": len(inventory.observations),
+        "root": inventory.root, "observation_count": len(inventory.observations),
         "error_count": len(inventory.errors),
-        "observations": [{
-            "path": item.entry.path,
-            "identity": item.identity.to_dict(),
-            "state": item.state.to_dict(),
-            "observed_at": item.observed_at,
-        } for item in inventory.observations],
+        "observations": [{"path": item.entry.path, "identity": item.identity.to_dict(),
+                          "state": item.state.to_dict(), "observed_at": item.observed_at}
+                         for item in inventory.observations],
         "errors": [{"path": item.path, "error": item.error} for item in inventory.errors],
-        "warning": "Live identity generation is best-effort; inspect each observation's generation field before making continuity claims.",
+        "warning": "Live identity generation is best-effort; inspect generation before making continuity claims.",
     }, indent=2))
     return 0
+
+
+def _watch(root: str, duration: float, output: str) -> int:
+    if duration <= 0:
+        raise ValueError("watch duration must be greater than zero")
+    target = Path(output)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    before = scan_tree(root)
+    if before.errors:
+        raise RuntimeError("baseline inventory is incomplete; refusing to start watch: " + str(before.errors[:5]))
+    event_rows = []
+    observed_paths: set[str] = set()
+    overflow_seen = False
+    root_path = Path(root).absolute()
+    started = time.time()
+    last_trusted_event = started
+    with InotifyCollector(root_path) as collector:
+        watch_started = time.monotonic()
+        while time.monotonic() - watch_started < duration:
+            for event in collector.read(timeout=min(0.5, duration)):
+                event_path = str(collector._paths.get(event.wd, root_path) / event.name) if event.name else str(collector._paths.get(event.wd, root_path))
+                event_rows.append({
+                    "wd": event.wd, "mask": event.mask, "cookie": event.cookie,
+                    "name": event.name, "path": event_path, "observed_at": event.observed_at,
+                    "event_class": event.event_class, "overflow": event.overflow,
+                })
+                if event.overflow:
+                    overflow_seen = True
+                elif not overflow_seen:
+                    last_trusted_event = event.observed_at
+                    if not (event.mask & IN_ISDIR) and event.mask & (IN_MODIFY | IN_ATTRIB):
+                        observed_paths.add(event_path)
+    after = scan_tree(root)
+    completed_at = time.time()
+    interval = None
+    if overflow_seen and not after.errors:
+        interval = CollectorInterval(
+            interval_id=f"inotify-overflow-{os.getpid()}-{int(started * 1000)}",
+            start=started, end=max(completed_at, last_trusted_event),
+            status=CollectorStatus.LOST, reason=LossReason.QUEUE_OVERFLOW,
+            source_id=f"inotify:{os.getpid()}", scope=str(root_path),
+            covered_event_classes=("filesystem_state",),
+            evidence_ref="inotify:IN_Q_OVERFLOW; conservative interval begins at watch start",
+        )
+    coverage_established = not overflow_seen and not after.errors
+    findings = reconcile(
+        before.observations, after.observations, [interval] if interval else [],
+        event_class="filesystem_state", observed_paths=observed_paths,
+        coverage_established=coverage_established,
+    )
+    if target.exists():
+        target.unlink()
+    append_record(target, {
+        "record_type": "watch_session", "root": str(root_path),
+        "started_at": started, "completed_at": completed_at, "duration_seconds": duration,
+        "collector": "linux-inotify-recursive", "watched_directories": collector.watched_directories,
+        "queue_overflow_seen": overflow_seen, "coverage_established": coverage_established,
+        "pre_scan_errors": len(before.errors), "post_scan_errors": len(after.errors),
+        "limitations": [
+            "inotify does not identify the process or actor responsible for a change",
+            "queue overflow does not reveal the exact first dropped event; interval is conservatively widened to watch start",
+            "the observer records endpoint state; intermediate change-and-revert may be invisible",
+            "this collector is a research adapter, not a tamper-proof kernel audit source",
+        ],
+    })
+    for row in event_rows:
+        append_record(target, {"record_type": "inotify_event", **row})
+    if interval is not None:
+        append_record(target, {
+            "record_type": "collector_interval", "interval_id": interval.interval_id,
+            "start": interval.start, "end": interval.end, "status": interval.status.value,
+            "reason": interval.reason.value, "scope": interval.scope,
+            "covered_event_classes": list(interval.covered_event_classes),
+            "evidence_ref": interval.evidence_ref,
+        })
+    for finding in findings:
+        append_record(target, {
+            "record_type": "reconciliation", "outcome": finding.outcome,
+            "before_path": finding.before.entry.path if finding.before else None,
+            "after_path": finding.after.entry.path if finding.after else None,
+            "classification": finding.classification.to_dict() if finding.classification else None,
+            "reason": finding.reason,
+        })
+    result = {
+        "ledger": str(target), "events": len(event_rows), "queue_overflow_seen": overflow_seen,
+        "coverage_established": coverage_established, "findings": len(findings),
+        "pre_scan_errors": len(before.errors), "post_scan_errors": len(after.errors),
+        "verification": verify_ledger(target),
+        "warning": "A clean run means only that no inotify queue overflow was observed during this session; it is not proof that every filesystem operation is observable.",
+    }
+    print(json.dumps(result, indent=2))
+    return 0 if result["verification"]["valid"] else 1
 
 
 def main() -> int:
@@ -86,9 +163,13 @@ def main() -> int:
     demo.add_argument("--output", default="results/demo-ledger.jsonl")
     scan = sub.add_parser("scan", help="observe regular files below a controlled lab root")
     scan.add_argument("root")
+    watch = sub.add_parser("watch", help="monitor a controlled Linux directory tree with inotify")
+    watch.add_argument("root")
+    watch.add_argument("--duration", type=float, default=60.0)
+    watch.add_argument("--output", default="results/live-watch.jsonl")
     evaluate = sub.add_parser("evaluate", help="run synthetic classification and baseline comparison")
-    evaluate.add_argument("--generated", type=int, default=0, help="generate this many seeded scenarios instead of the fixed corpus")
-    evaluate.add_argument("--seed", type=int, default=7, help="random seed for generated scenarios")
+    evaluate.add_argument("--generated", type=int, default=0)
+    evaluate.add_argument("--seed", type=int, default=7)
     verify = sub.add_parser("verify-ledger", help="verify a JSONL evidence ledger")
     verify.add_argument("path")
     args = parser.parse_args()
@@ -97,14 +178,15 @@ def main() -> int:
         return _demo(args.output)
     if args.command == "scan":
         return _scan(args.root)
+    if args.command == "watch":
+        return _watch(args.root, args.duration, args.output)
     if args.command == "evaluate":
         scenarios = generate_scenarios(args.generated, args.seed) if args.generated else None
         print(json.dumps({
             "classifier": run_evaluation(scenarios),
             "baseline_comparison": compare_baselines(scenarios),
             "dataset": {"kind": "seeded_synthetic" if scenarios is not None else "fixed_scenarios",
-                        "count": args.generated if scenarios is not None else None,
-                        "seed": args.seed if scenarios is not None else None},
+                        "count": args.generated if scenarios is not None else None, "seed": args.seed if scenarios is not None else None},
         }, indent=2))
         return 0
     if args.command == "verify-ledger":
