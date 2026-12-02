@@ -17,6 +17,7 @@ from .ledger import append_record, verify_ledger
 from .models import CollectorInterval, CollectorStatus, EvidenceState, LossReason
 from .reconcile import reconcile
 from .scenarios import default_scenarios
+from .telemetry import generate_event_stream, simulate_bounded_queue
 
 
 def _demo(output: str) -> int:
@@ -201,6 +202,56 @@ def _watch(root: str, duration: float, output: str) -> int:
     return 0 if result["verification"]["valid"] else 1
 
 
+def _simulate_telemetry(event_count: int, capacity: int, drain_every: int, seed: int, output: str) -> int:
+    target = Path(output)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    events = generate_event_stream(event_count, seed=seed)
+    simulation = simulate_bounded_queue(
+        events, queue_capacity=capacity, drain_every=drain_every, scope="/lab"
+    )
+    if target.exists():
+        target.unlink()
+    append_record(target, {
+        "record_type": "telemetry_simulation",
+        "event_count": event_count,
+        "queue_capacity": capacity,
+        "drain_every": drain_every,
+        "seed": seed,
+        "delivered_count": len(simulation.delivered),
+        "dropped_count": len(simulation.dropped),
+        "interval_count": len(simulation.intervals),
+        "warning": "Synthetic bounded-queue model only; not a measurement of Linux inotify queue behaviour.",
+    })
+    for event in simulation.delivered:
+        append_record(target, {
+            "record_type": "delivered_event", "sequence": event.sequence,
+            "timestamp": event.timestamp, "path": event.path,
+            "event_class": event.event_class, "action": event.action,
+        })
+    for event in simulation.dropped:
+        append_record(target, {
+            "record_type": "dropped_event", "sequence": event.sequence,
+            "timestamp": event.timestamp, "path": event.path,
+            "event_class": event.event_class, "action": event.action,
+        })
+    for interval in simulation.intervals:
+        append_record(target, {
+            "record_type": "collector_interval", "interval_id": interval.interval_id,
+            "start": interval.start, "end": interval.end,
+            "status": interval.status.value, "reason": interval.reason.value,
+            "scope": interval.scope, "covered_event_classes": list(interval.covered_event_classes),
+            "evidence_ref": interval.evidence_ref,
+        })
+    summary = {
+        "ledger": str(target), "events": event_count,
+        "delivered": len(simulation.delivered), "dropped": len(simulation.dropped),
+        "intervals": len(simulation.intervals), "verification": verify_ledger(target),
+        "warning": "Synthetic bounded-queue model only; not a measurement of Linux inotify queue behaviour.",
+    }
+    print(json.dumps(summary, indent=2))
+    return 0 if summary["verification"]["valid"] else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="forace-v4", description="FORACE V4 research prototype")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -215,6 +266,12 @@ def main() -> int:
     evaluate = sub.add_parser("evaluate", help="run synthetic classification and baseline comparison")
     evaluate.add_argument("--generated", type=int, default=0)
     evaluate.add_argument("--seed", type=int, default=7)
+    sim = sub.add_parser("simulate-telemetry", help="simulate a bounded collector queue and event loss")
+    sim.add_argument("--events", type=int, default=1000)
+    sim.add_argument("--capacity", type=int, default=64)
+    sim.add_argument("--drain-every", type=int, default=128)
+    sim.add_argument("--seed", type=int, default=7)
+    sim.add_argument("--output", default="results/telemetry-sim.jsonl")
     probe = sub.add_parser("probe-identity", help="test inode reuse and generation support on a chosen test volume")
     probe.add_argument("root")
     probe.add_argument("--iterations", type=int, default=1000)
@@ -238,6 +295,8 @@ def main() -> int:
                         "count": args.generated if scenarios is not None else None, "seed": args.seed if scenarios is not None else None},
         }, indent=2))
         return 0
+    if args.command == "simulate-telemetry":
+        return _simulate_telemetry(args.events, args.capacity, args.drain_every, args.seed, args.output)
     if args.command == "probe-identity":
         result = probe_identity_reuse(args.root, args.iterations)
         target = Path(args.output)
