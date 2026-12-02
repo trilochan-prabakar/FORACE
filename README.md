@@ -7,13 +7,13 @@
 
 FORACE is a local file-integrity monitor for a controlled Linux-like
 lab. It records what changed and explains supported security-relevant changes
-with rules, severity, and MITRE ATT&CK references. It combines a signed baseline,
+with rules, severity, and MITRE ATT&CK references. It combines an HMAC-authenticated baseline,
 SHA-256 file scans, semantic configuration checks, a SQLite finding store with
 a hash-chained audit log, repeatable simulations, and a Streamlit dashboard.
 
 > **Scope:** this is a local, single-user teaching and evaluation tool for the
 > synthetic `lab/` directory, not an enterprise endpoint security product.
-> Each installation creates its own baseline, HMAC key, detached signature,
+> Each installation creates its own baseline, HMAC key, detached HMAC tag,
 > and SQLite database under `data/`. Optional recovery bundles are created
 > only through the explicit recovery workflow described below.
 
@@ -85,7 +85,7 @@ The project aims to:
 ```text
 synthetic lab/ ──> scanner ──> SHA-256 + metadata + bounded snapshots
                          │
-signed baseline ──> HMAC authentication ──> smart / hash-only comparison
+HMAC-authenticated baseline ──> HMAC verification ──> smart / hash-only comparison
 watchdog events ──> debounce ──┐                    │
 periodic reconciliation ──────┴──> safe scan ──────┘
                                                    v
