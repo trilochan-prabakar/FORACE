@@ -49,11 +49,22 @@ project database.
 
 ## Dashboard path
 
-The Streamlit application reads configured local files. SQLite is opened with
-read-only URI mode and `query_only`; baseline and audit code runs verification
-only. Evaluation is recalculated from `results.csv`. Missing or invalid sources
-produce explicit status/error UI; no example findings are added to make the
-screens look populated.
+The dashboard's status, findings, audit, scan-history and evaluation views
+inspect configured local files and SQLite through read-only connections;
+baseline, observation and audit code verifies rather than repairs stored state.
+Evaluation metrics are recalculated from `results.csv`. Missing or invalid
+sources produce explicit status/error UI; no example findings are added to make
+the screens look populated.
+
+The V3 Investigations workspace is a distinct, explicitly write-capable path.
+It first checks the selected database's V3 schema through a read-only connection.
+The dashboard does not perform migrations: initialize or migrate the schema from
+the project root with `python -m forace case-list --db <database-path>`.
+After setup, submitted case creation/updates, scan and finding associations, and
+analyst notes write to SQLite in transactions with corresponding events in the
+existing audit chain. Export actions write JSON, HTML, CSV, and manifest files
+to the operator-selected output directory. Merely opening the dashboard or
+viewing the read-only sections does not perform these writes.
 
 ## V3 investigation path
 
@@ -73,9 +84,9 @@ V2 scan_runs + file_observations + observation_errors
           detached manifest digest
 ```
 
-Case records, associations and notes are written with corresponding
-hash-chained audit events in one transaction. Comparisons use only the
-selected point-in-time observations. A path covered by a scanner error is
+Case records, associations and notes are written only after explicit operator
+actions, with corresponding hash-chained audit events in one transaction.
+Comparisons use only the selected point-in-time observations. A path covered by a scanner error is
 reported as an observation gap, not a confirmed deletion. The export verifier
 checks each artifact against the manifest and the manifest against its
 detached digest. Keep that digest separately; the export is not digitally
