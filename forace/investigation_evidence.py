@@ -214,16 +214,20 @@ def verify_export(output_dir):
             return {"status": "invalid", "valid": False,
                     "message": "Detached manifest SHA-256 mismatch"}
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict):
+            return {"status": "invalid", "valid": False, "message": "Manifest must be a JSON object"}
         if manifest.get("format") != "FORACE-EXPORT-MANIFEST" or manifest.get("format_version") != 1:
             return {"status": "invalid", "valid": False,
                     "message": "Unsupported export manifest format"}
         results = {}
         expected_names = {"case.json", "report.html", "timeline.csv"}
         file_entries = manifest.get("files", {})
-        if set(file_entries) != expected_names:
+        if not isinstance(file_entries, dict) or set(file_entries) != expected_names:
             return {"status": "invalid", "valid": False,
                     "message": "Manifest file list is incomplete or contains unsupported paths"}
         for name, metadata in file_entries.items():
+            if not isinstance(metadata, dict):
+                return {"status": "invalid", "valid": False, "message": "Malformed file metadata"}
             if Path(name).name != name:
                 return {"status": "invalid", "valid": False,
                         "message": "Manifest contains an unsafe file path"}
@@ -248,5 +252,5 @@ def verify_export(output_dir):
             "message": "All exported files match the detached manifest" if valid
             else "One or more exported files are missing or have changed",
         }
-    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
         return {"status": "error", "valid": False, "message": str(error)}
