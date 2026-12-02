@@ -12,6 +12,7 @@ from .datasets import generate_scenarios
 from .evaluation import compare_baselines, run_evaluation
 from .inotify import IN_ATTRIB, IN_CREATE, IN_MODIFY, IN_ISDIR, IN_MOVED_TO, InotifyCollector
 from .inventory import scan_tree
+from .identity_probe import probe_identity_reuse
 from .ledger import append_record, verify_ledger
 from .models import CollectorInterval, CollectorStatus, EvidenceState, LossReason
 from .reconcile import reconcile
@@ -214,6 +215,10 @@ def main() -> int:
     evaluate = sub.add_parser("evaluate", help="run synthetic classification and baseline comparison")
     evaluate.add_argument("--generated", type=int, default=0)
     evaluate.add_argument("--seed", type=int, default=7)
+    probe = sub.add_parser("probe-identity", help="test inode reuse and generation support on a chosen test volume")
+    probe.add_argument("root")
+    probe.add_argument("--iterations", type=int, default=1000)
+    probe.add_argument("--output", default="results/identity-probe.json")
     verify = sub.add_parser("verify-ledger", help="verify a JSONL evidence ledger")
     verify.add_argument("path")
     args = parser.parse_args()
@@ -232,6 +237,14 @@ def main() -> int:
             "dataset": {"kind": "seeded_synthetic" if scenarios is not None else "fixed_scenarios",
                         "count": args.generated if scenarios is not None else None, "seed": args.seed if scenarios is not None else None},
         }, indent=2))
+        return 0
+    if args.command == "probe-identity":
+        result = probe_identity_reuse(args.root, args.iterations)
+        target = Path(args.output)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+        print(json.dumps(result, indent=2))
+        print(f"report: {target}")
         return 0
     if args.command == "verify-ledger":
         result = verify_ledger(args.path)
