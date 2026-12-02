@@ -111,7 +111,7 @@ th{{background:#f2f6fa}} code{{overflow-wrap:anywhere}} .notice{{padding:12px;bo
 <tbody>{rows}</tbody></table>
 <h2>Adjacent scan comparisons</h2><p>{comparison_count} comparisons included. See case.json for structured change and gap details.</p>
 <h2>Verification and limitations</h2><p class="notice">{verification_status}. This package verifies its listed file hashes against the included manifest and detached manifest digest. The detached digest must be retained independently to detect replacement of both the manifest and its files.</p>
-<ul><li>Only recorded point-in-time observations are represented.</li><li>Exact change times between scans are unknown.</li><li>Scanner errors are reported as evidence gaps, not confirmed deletions.</li><li>The local audit chain has no external trust anchor.</li></ul>
+<ul><li>Only recorded point-in-time observations are represented.</li><li>Exact change times between scans are unknown.</li><li>Scanner errors are reported as evidence gaps, not confirmed deletions.</li><li>The local audit chain has no built-in external trust anchor. Optional detached SHA-256 checkpoints can anchor an audit-chain prefix only when retained separately from the database; they are not digital signatures or trusted timestamps.</li></ul>
 </body></html>""".format(
         title=html.escape(case["title"]), case_id=html.escape(case["id"]),
         case_status=html.escape(case["status"]),
