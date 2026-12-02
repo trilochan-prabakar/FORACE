@@ -53,3 +53,10 @@ def test_path_outside_collector_scope_does_not_apply_interval():
     after = replace(scenario.after, entry=replace(scenario.after.entry, path="/other/a"))
     result = classify(before, after, scenario.interval, event_class="close_write")
     assert result.state is EvidenceState.UNATTRIBUTABLE
+
+
+def test_change_and_revert_is_not_misreported_as_unchanged_history():
+    scenario = next(s for s in default_scenarios() if s.name == "intermediate-change-and-revert")
+    result = classify(scenario.before, scenario.after, scenario.interval, event_class=scenario.event_class)
+    assert result.state is EvidenceState.BASELINE_CONSISTENT
+    assert any("change-and-revert" in item for item in result.limitations)
