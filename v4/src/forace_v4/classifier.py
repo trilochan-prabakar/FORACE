@@ -15,6 +15,14 @@ def _same_object(before: FileObservation, after: FileObservation) -> bool:
     return left is not None and right is not None and left == right
 
 
+def _within_scope(path: str, scope: str) -> bool:
+    try:
+        PurePosixPath(path).relative_to(PurePosixPath(scope))
+        return True
+    except ValueError:
+        return False
+
+
 def _interval_applies(
     interval: CollectorInterval | None,
     before: FileObservation,
@@ -25,15 +33,10 @@ def _interval_applies(
         return False
     if not (interval.start <= after.observed_at and interval.end >= before.observed_at):
         return False
-    # The interval must cover the relevant namespace scope.
-    scope = PurePosixPath(interval.scope)
-    path = PurePosixPath(after.entry.path)
-    try:
-        path.relative_to(scope)
-    except ValueError:
+    if not _within_scope(before.entry.path, interval.scope):
         return False
-    # If the collector supplied an event-class coverage list, require an
-    # explicit match. An omitted event class cannot be guessed.
+    if not _within_scope(after.entry.path, interval.scope):
+        return False
     if interval.covered_event_classes:
         if event_class is None or event_class not in interval.covered_event_classes:
             return False
@@ -54,7 +57,7 @@ def classify(
     """Classify one pre/post pair without inventing actor or operation data.
 
     A blind interval is usable only when it overlaps the observation window,
-    covers the observed path scope, and (when specified) covers the event class.
+    covers both endpoint paths, and (when specified) covers the event class.
     Unknown identity generation forces abstention across observations.
     """
     if not before.verified or not after.verified:
