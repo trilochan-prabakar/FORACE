@@ -13,7 +13,7 @@ audit-linked scan manifests.
 
 ## Data model
 
-The migration is additive and advances SQLite `user_version` to 4:
+The migration is additive and advances SQLite `user_version` from the V2 value 4 to 5:
 
 - `investigations`: case identifier, title, description, open/closed status,
   and creation/update timestamps.
