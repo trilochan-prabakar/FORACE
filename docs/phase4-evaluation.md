@@ -27,6 +27,21 @@ Use `--output-dir /path/to/output` to choose a results directory. The run writes
 
 The CSV preserves each scenario's expected rule, actual smart findings, actual hash-only findings, and scenario-level success/error flags. The Markdown report derives its totals and rates from those rows.
 
+## Supplemental robustness regression suite
+
+The full pytest suite also exercises implementation edge cases that are not
+counted as attack or benign scenarios in the detection-rate calculations.
+These include parser formatting variants, metadata-only changes, oversized or
+invalid-UTF-8 snapshots, scanner symlink/path handling, file mutation during
+reads, unreadable-path observation gaps, trust-file symlink rejection,
+audit-chain checkpoint tampering, and export-manifest validation.
+
+These tests are regression checks for specific code paths, not an independent
+real-host dataset. They must not be added to the 20/10 scenario denominators or
+presented as additional detection-rate evidence. Production effectiveness
+still requires separately designed host snapshots and operational trials
+under a documented authorization and privacy process.
+
 ## Experimental limits
 
 The corpus remains deliberately synthetic: 20 attack scenarios exercise R01–R12 with selected syntax variants, alongside 10 benign edits. It is a repeatable regression corpus, not a representative sample of production host activity. R05 uses a static list of suspicious command markers. These results measure the current rule implementation against its own supported scenarios; they are not a real-world effectiveness estimate. The synthetic account/key/service/log data is not usable on a host, and no crontab or service command is executed. Every scenario starts from a fresh copy and a newly authenticated baseline, so one scenario cannot contaminate another.

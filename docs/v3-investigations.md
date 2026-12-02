@@ -110,6 +110,23 @@ independently of the export directory if you need to detect replacement of
 both the manifest and its contents. The package is not digitally signed and
 does not provide an external trusted timestamp or immutable storage.
 
+## Independent audit-chain checkpoints
+
+V3 also provides optional detached checkpoints for the SQLite audit chain:
+
+```bash
+python -m forace checkpoint-audit --db data/forace.db --output /mnt/secure-evidence/forace-audit-checkpoint.json
+python -m forace verify-audit-checkpoint --db data/forace.db --checkpoint /mnt/secure-evidence/forace-audit-checkpoint.json
+```
+
+A checkpoint records the audit row count and hash at that point. Later valid
+appends do not invalidate the checkpoint; rewriting or truncating its anchored
+prefix does. Store the checkpoint outside the database directory, preferably
+on read-only or off-host storage. The checkpoint is an unkeyed SHA-256
+fingerprint, not a digital signature or trusted timestamp. If the database
+and checkpoint are both replaceable by the same attacker, no independent
+assurance remains.
+
 ## Security and limitations
 
 - Cases are local and single-user; they do not provide accounts, collaboration,

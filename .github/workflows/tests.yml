@@ -11,11 +11,12 @@ permissions:
 
 jobs:
   test:
-    name: Python ${{ matrix.python-version }} test suite
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} · Python ${{ matrix.python-version }} test suite
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: ["ubuntu-22.04", "ubuntu-24.04"]
         python-version: ["3.11", "3.12"]
     steps:
       - name: Check out repository
@@ -39,3 +40,43 @@ jobs:
 
       - name: Run test suite
         run: python -B -m pytest -q -p no:cacheprovider
+      - name: Smoke-test localhost dashboard HTTP startup
+        run: |
+          python - <<'PY'
+          import socket
+          import subprocess
+          import sys
+          import time
+          from urllib.error import URLError
+          from urllib.request import urlopen
+
+          with socket.socket() as probe:
+              probe.bind(("127.0.0.1", 0))
+              port = probe.getsockname()[1]
+
+          command = [
+              sys.executable, "-m", "streamlit", "run", "dashboard.py",
+              "--server.headless=true", "--server.address=127.0.0.1",
+              f"--server.port={port}", "--browser.gatherUsageStats=false",
+          ]
+          process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+          try:
+              for _ in range(40):
+                  if process.poll() is not None:
+                      raise SystemExit("Streamlit exited before the health endpoint became ready")
+                  try:
+                      with urlopen(f"http://127.0.0.1:{port}/_stcore/health", timeout=1) as response:
+                          if response.status == 200:
+                              break
+                  except (URLError, TimeoutError, ConnectionError):
+                      time.sleep(0.5)
+              else:
+                  raise SystemExit("Streamlit localhost health endpoint did not become ready")
+          finally:
+              process.terminate()
+              try:
+                  process.wait(timeout=5)
+              except subprocess.TimeoutExpired:
+                  process.kill()
+                  process.wait(timeout=5)
+          PY

@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from forace.auth import generate_key, load_authenticated_baseline, load_key, sign_baseline
+from forace.checkpoints import create_audit_checkpoint, verify_audit_checkpoint
 from forace.baseline import create_baseline, save_baseline
 from forace.detection import compare_scans as compare_baseline_scans
 from forace.monitor import IntegrityMonitor
@@ -65,6 +66,12 @@ def _parser():
 
     verify_log = commands.add_parser("verify-log", help="Read-only verification of the SQLite audit chain")
     _add_storage_arguments(verify_log)
+    checkpoint = commands.add_parser("checkpoint-audit", help="Create a detached checkpoint of the current audit-chain head")
+    checkpoint.add_argument("--output", required=True, help="Checkpoint file; retain it separately from the database")
+    checkpoint.add_argument("--db", help="SQLite database path (default: data/forace.db)")
+    verify_checkpoint = commands.add_parser("verify-audit-checkpoint", help="Verify the database against a separately retained audit checkpoint")
+    verify_checkpoint.add_argument("--checkpoint", required=True, help="Previously retained checkpoint file")
+    verify_checkpoint.add_argument("--db", help="SQLite database path (default: data/forace.db)")
     report = commands.add_parser("report", help="Print findings stored in SQLite as JSON")
     _add_storage_arguments(report)
     history = commands.add_parser("history", help="Show recorded scan history and evidence verification")
@@ -221,7 +228,7 @@ def main(argv=None):
     parser = _parser()
     args = parser.parse_args(argv)
     database_commands = {
-        "init", "verify", "watch", "verify-log", "report", "history", "verify-evidence",
+        "init", "verify", "watch", "verify-log", "checkpoint-audit", "verify-audit-checkpoint", "report", "history", "verify-evidence",
         "case-create", "case-list", "case-show", "case-add-scan", "case-add-finding",
         "case-note", "case-update", "timeline", "compare-scans", "verify-case", "export-case",
     }
@@ -231,7 +238,7 @@ def main(argv=None):
         except ValueError as error:
             parser.error(str(error))
     for name in ("folder", "lab", "baseline", "key", "signature", "db",
-                 "source_baseline", "source_signature", "recovery_dir", "output_dir"):
+                 "source_baseline", "source_signature", "recovery_dir", "output_dir", "output", "checkpoint"):
         value = getattr(args, name, None)
         if value is not None:
             setattr(args, name, str(project_path(value)))
@@ -267,6 +274,15 @@ def main(argv=None):
             result = verify_observation_history(args.db)
             print(json.dumps(result, indent=2))
             return 0 if result["status"] in {"valid", "empty"} else 1
+
+        if args.command == "checkpoint-audit":
+            result = create_audit_checkpoint(args.db, args.output)
+            print(json.dumps(result, indent=2))
+            return 0
+        if args.command == "verify-audit-checkpoint":
+            result = verify_audit_checkpoint(args.db, args.checkpoint)
+            print(json.dumps(result, indent=2))
+            return 0 if result.get("valid") else 1
 
         _ensure_v3(args.db)
         if args.command == "case-create":

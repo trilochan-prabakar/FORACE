@@ -13,6 +13,25 @@ from pathlib import Path
 KEY_SIZE = 32
 
 
+def _read_regular_file(path, label):
+    """Read one regular file without following its final path component."""
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(Path(path), flags)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"{label} must be a regular file")
+        chunks = []
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
 def generate_key(key_path):
     """Create a random owner-only key, refusing to replace an existing path."""
     path = Path(key_path)
@@ -55,7 +74,7 @@ def load_key(key_path):
 
 
 def _signature_for(baseline_path, key):
-    payload = Path(baseline_path).read_bytes()
+    payload = _read_regular_file(baseline_path, "Baseline")
     return hmac.new(key, payload, hashlib.sha256).hexdigest()
 
 
@@ -93,8 +112,10 @@ def verify_baseline_signature(baseline_path, key_path, signature_path=None):
     baseline = Path(baseline_path)
     signature = Path(signature_path) if signature_path else Path(f"{baseline}.hmac")
     key = load_key(key_path)
-    supplied = signature.read_bytes()
-    return verify_baseline_signature_bytes(baseline.read_bytes(), key, supplied)
+    supplied = _read_regular_file(signature, "Baseline signature")
+    return verify_baseline_signature_bytes(
+        _read_regular_file(baseline, "Baseline"), key, supplied
+    )
 
 
 def verify_baseline_signature_bytes(payload, key, supplied):
@@ -112,9 +133,9 @@ def load_authenticated_baseline(baseline_path, key_path, signature_path=None):
     """Authenticate and parse the same byte snapshot, avoiding verify/load races."""
     baseline = Path(baseline_path)
     signature = Path(signature_path) if signature_path else Path(f"{baseline}.hmac")
-    payload = baseline.read_bytes()
+    payload = _read_regular_file(baseline, "Baseline")
     key = load_key(key_path)
-    supplied = signature.read_bytes()
+    supplied = _read_regular_file(signature, "Baseline signature")
     return load_authenticated_baseline_bytes(payload, key, supplied)
 
 
