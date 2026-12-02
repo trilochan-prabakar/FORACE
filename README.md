@@ -316,7 +316,7 @@ unchanged.
 
 ## Documentation
 
-- [V2 scan observation history](docs/v2-observation-history.md)
+- [V2 scan observation history](docs/v2-observation-history.md)\n- [V3 investigation workflow, data model, CLI and export verification](docs/v3-investigations.md)
 - [Architecture and data flow](docs/architecture.md)
 - [Detailed data flow](docs/data-flow.md)
 - [Threat model, security design, HMAC and hash chain](docs/security-design.md)
@@ -326,7 +326,7 @@ unchanged.
 - [Timed project demo and presentation guide](docs/demo-guide.md)
 - [Final test and audit report](docs/final-test-report.md)
 
-## Security model
+## V3 investigations\n\nFORACE V3 adds lightweight investigation cases over the existing V2 evidence ledger. Cases associate scans, findings and append-only analyst notes. The timeline reconstructs only transitions observable between recorded scans; paths affected by scanner errors remain unknown rather than being labelled deleted. Verified cases can be exported as JSON, HTML and CSV with a SHA-256 manifest and detached manifest digest. Keep the detached digest separately if you need to detect replacement of the package and its manifest. This is not a digital signature or external trust anchor. See [V3 investigation documentation](docs/v3-investigations.md).\n\n## Security model
 
 FORACE assumes a trusted local operating system and one operator working within the synthetic `lab/` directory.
 
@@ -347,7 +347,7 @@ The dashboard provides read-only views of stored data and has no authentication.
 - Linux and WSL are the supported environments. Native Windows execution is not supported.
 - The Streamlit dashboard has no authentication. Keep it bound to localhost and do not expose it to an untrusted network.
 - Hash-only mode does not detect metadata-only changes such as SUID changes.
-- The evaluation set contains 20 synthetic attack scenarios covering R01–R12 and 10 benign scenarios. Additional monitoring edge cases and unsupported parser semantics remain outside the evaluation corpus; the evaluation does not estimate performance against real adversaries or production filesystems.
+- The evaluation set contains 20 synthetic attack scenarios covering R01–R12 and 10 benign scenarios. Additional monitoring edge cases and unsupported parser semantics remain outside the evaluation corpus; the evaluation does not estimate performance against real adversaries or production filesystems.\n- V3 investigation exports use a detached SHA-256 manifest, not a digital signature. The manifest digest must be retained independently to detect replacement of the complete package. Investigation timelines cannot reconstruct transient changes between scans.
 
 ## License
 
