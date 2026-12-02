@@ -14,9 +14,6 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-if not hasattr(os, "O_CLOEXEC"):
-    raise RuntimeError("FORACE inotify collector requires Linux")
-
 IN_ACCESS = 0x00000001
 IN_MODIFY = 0x00000002
 IN_ATTRIB = 0x00000004
