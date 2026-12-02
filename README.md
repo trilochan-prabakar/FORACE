@@ -42,6 +42,7 @@ workspace is removed automatically unless `--keep` is supplied. See
 
 - [Problem and objectives](#problem-and-objectives)
 - [Capabilities](#capabilities)
+- [Quick demo](#quick-demo)
 - [Architecture](#architecture)
 - [Technology](#technology)
 - [Install on Linux or WSL2](#install-on-linux-or-wsl2)
