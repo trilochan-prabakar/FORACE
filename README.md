@@ -408,3 +408,16 @@ text fixtures and do not execute attack payloads.
 ## License
 
 FORACE is released under the [MIT License](LICENSE).
+
+
+## FORACE V4 — identity-continuity research
+
+The separate V4 research implementation is under [v4/](v4/). It investigates per-object forensic classification across filesystem telemetry blind intervals, with explicit collector-health intervals, generation-aware object identity, namespace-entry separation and conservative abstention.
+
+- [V4 implementation and quick start](v4/README.md)
+- [Research design and hypotheses](v4/docs/research/research-design.md)
+- [Evidence and identity model](v4/docs/architecture/evidence-model.md)
+- [Experimental protocol](v4/docs/experiments/protocol.md)
+- [Novelty boundary and prior-art status](v4/docs/research/novelty-boundary.md)
+
+V4 is isolated from the existing project implementation. Its synthetic tests are not presented as real-world performance results, and the 2026 Hybrid FIM full-text prior-art comparison remains unresolved.
