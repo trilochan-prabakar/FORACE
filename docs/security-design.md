@@ -127,3 +127,19 @@ temporary SQLite file, which is discarded by default.
 ## Known limitations
 
 The audit log is an unkeyed SHA-256 hash chain; audit records do not have per-record HMACs or an external trusted checkpoint. A privileged or same-user attacker able to rewrite the database and recompute the chain can defeat this evidence. The baseline HMAC key is owner-only, but the local threat model assumes an attacker cannot simultaneously replace the key, baseline, and database. Monitoring thread scheduling, watchdog event delivery, debounce, and heartbeat edge cases remain limitations. Semantic analysis covers six supported file types only: SSH daemon configuration, authorized keys, crontab, passwd, sudoers, and systemd service files. Linux/WSL is supported; the dashboard has no authentication and must remain localhost-only.
+
+## V3 investigation and export controls
+
+V3 case creation, metadata updates, scan/finding associations and analyst
+notes are committed atomically with events in the existing audit chain.
+Verification checks the chain, foreign keys, case state, association rows,
+note contents and their corresponding audit events. The export workflow
+refuses to package a case when the source audit chain, observation manifests,
+or case records fail verification.
+
+The export contains JSON, HTML and CSV artifacts, a SHA-256/size manifest,
+and a detached SHA-256 digest of that manifest. The verifier detects changes
+to listed files and manifest replacement when the detached digest is retained
+separately. The digest is not a signature: an attacker able to replace the
+package and the independently retained digest can defeat this check. V3 adds
+no external timestamp authority, remote storage, or immutable trust anchor.
