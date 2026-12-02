@@ -1,19 +1,48 @@
 """Streamlit workflow for FORACE V3 evidence-centric investigations."""
 from pathlib import Path
+import sqlite3
 
 import pandas as pd
 import streamlit as st
 
 from forace.investigations import (
-    add_finding, add_note, add_scan, create_investigation, ensure_investigation_schema,
+    add_finding, add_note, add_scan, create_investigation,
     get_investigation, list_investigations, update_investigation, verify_investigations,
 )
 from forace.investigation_analysis import build_timeline, compare_case_scans
 from forace.investigation_evidence import (
     export_investigation, verify_case_evidence, verify_export,
 )
-from forace.observations import ensure_observation_schema, verify_observation_history
+from forace.observations import verify_observation_history
 from forace.paths import project_path
+
+
+def _v3_schema_status(db_path):
+    """Inspect schema availability without creating or modifying database state."""
+    path = Path(db_path).resolve()
+    if not path.is_file():
+        return False, "Database does not exist."
+    try:
+        uri = path.as_uri() + "?mode=ro"
+        with sqlite3.connect(uri, uri=True) as connection:
+            tables = {
+                row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+        required = {"scan_runs", "file_observations", "observation_errors", "investigations"}
+        if version > 5:
+            return False, f"Database schema {version} is newer than this FORACE version."
+        if version < 5 or not required.issubset(tables):
+            return False, (
+                "V3 investigation schema is not initialized. Run "
+                "`python -m forace case-list --db <database-path>` once, "
+                "then reopen the dashboard."
+            )
+        return True, "ready"
+    except sqlite3.Error as error:
+        return False, f"Database could not be inspected in read-only mode: {error}"
 
 
 def render(db_path):
@@ -22,11 +51,9 @@ def render(db_path):
     if not Path(db_path).is_file():
         st.info("Initialize FORACE and record at least one scan before creating an investigation.")
         return
-    try:
-        ensure_observation_schema(db_path)
-        ensure_investigation_schema(db_path)
-    except (OSError, ValueError, RuntimeError) as error:
-        st.error(f"Investigation schema unavailable: {error}")
+    schema_ready, schema_message = _v3_schema_status(db_path)
+    if not schema_ready:
+        st.warning(schema_message)
         return
 
     with st.expander("Create investigation", expanded=False):
