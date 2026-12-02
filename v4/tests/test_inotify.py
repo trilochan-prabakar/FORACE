@@ -13,7 +13,7 @@ HEADER = struct.Struct("iIII")
 
 def event_bytes(wd, mask, cookie=0, name=""):
     encoded = name.encode()
-    padded = encoded + (b"\\0" if encoded else b"")
+    padded = encoded + (b"\0" if encoded else b"")
     return HEADER.pack(wd, mask, cookie, len(padded)) + padded
 
 
