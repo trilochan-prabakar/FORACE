@@ -17,7 +17,7 @@ from forace.paths import (
     DEFAULT_BASELINE_PATH, DEFAULT_KEY_PATH, DEFAULT_SIGNATURE_PATH,
     PROJECT_ROOT, default_database_path, project_path,
 )
-from forace.observations import load_scan_history, verify_observation_history
+from forace.observations import load_scan_history, verify_observation_history\nfrom forace.dashboard_investigations import render as render_investigations
 
 
 PAGES = [
@@ -26,7 +26,7 @@ PAGES = [
     ("File Integrity", "nav_file_integrity", "▤"),
     ("Audit & Verification", "nav_audit_and_verification", "✓"),
     ("Evaluation", "nav_evaluation", "▥"),
-    ("Scan History", "nav_scan_history", "◷"),
+    ("Scan History", "nav_scan_history", "◷"),\n    ("Investigations", "nav_investigations", "⌖"),
     ("Demo / About", "nav_demo_about", "ⓘ"),
 ]
 
