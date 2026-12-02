@@ -69,6 +69,7 @@ class FileState:
     mtime_ns: int
     uid: int | None = None
     gid: int | None = None
+    ctime_ns: int | None = None
 
     def content_equal(self, other: "FileState") -> bool:
         return self.sha256 == other.sha256 and self.size == other.size
@@ -79,6 +80,7 @@ class FileState:
             and self.mtime_ns == other.mtime_ns
             and self.uid == other.uid
             and self.gid == other.gid
+            and self.ctime_ns == other.ctime_ns
         )
 
     def to_dict(self) -> dict[str, Any]:
