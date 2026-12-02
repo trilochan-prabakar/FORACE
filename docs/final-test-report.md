@@ -2,9 +2,9 @@
 
 ## FORACE V3 hardening CI verification — 2026-12-02
 
-The V3 hardening branch was validated on commit
-`9ab71029a2b2012c59937188e267367b1dd573fd` by GitHub Actions run
-[#100](https://github.com/trilochan-prabakar/FORACE/actions/runs/46901773504).
+The V3 hardening changes were validated on commit
+`dbe60854316b381a4f456dbdb744539aeb3edbca` by GitHub Actions run
+[#100](https://github.com/trilochan-prabakar/FORACE/actions/runs/46902041895).
 
 | Platform | Python 3.11 | Python 3.12 |
 |---|---:|---:|
