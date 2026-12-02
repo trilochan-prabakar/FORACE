@@ -222,9 +222,13 @@ def test_v3_schema_migration_preserves_existing_v2_evidence(tmp_path):
 
     ensure_investigation_schema(db)
     ensure_investigation_schema(db)  # Migration must be safe to repeat.
+    ensure_observation_schema(db)  # V2 helpers must not downgrade a V3 database.
 
     with sqlite3.connect(db) as connection:
         assert connection.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='investigations'"
+        ).fetchone() is not None
         assert connection.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0] == before_scans
         assert connection.execute("SELECT COUNT(*) FROM file_observations").fetchone()[0] == before_observations
         assert connection.execute("SELECT COUNT(*) FROM findings").fetchone()[0] == before_findings
