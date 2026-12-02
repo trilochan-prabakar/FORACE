@@ -218,13 +218,13 @@ def test_v3_schema_migration_preserves_existing_v2_evidence(tmp_path):
         before_scans = connection.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0]
         before_observations = connection.execute("SELECT COUNT(*) FROM file_observations").fetchone()[0]
         before_findings = connection.execute("SELECT COUNT(*) FROM findings").fetchone()[0]
-    assert before_version == 3
+    assert before_version == 4
 
     ensure_investigation_schema(db)
     ensure_investigation_schema(db)  # Migration must be safe to repeat.
 
     with sqlite3.connect(db) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 5
         assert connection.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0] == before_scans
         assert connection.execute("SELECT COUNT(*) FROM file_observations").fetchone()[0] == before_observations
         assert connection.execute("SELECT COUNT(*) FROM findings").fetchone()[0] == before_findings
