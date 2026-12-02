@@ -239,7 +239,8 @@ venv/bin/python -B -m streamlit run dashboard.py --server.address 127.0.0.1 --se
 
 Open `http://localhost:8501` in the Linux or Windows browser. If WSL does not
 open a browser automatically, copy the URL into the browser. The dashboard shows SQLite, baseline authentication, monitor status, scan
-history, observation manifest verification, and `results.csv`. Its Investigations
+history, observation manifest verification, and `results.csv`. The dashboard is
+read-only: initialize or migrate the V3 case schema with `python -m forace case-list --db <database-path>` before opening Investigations. Its Investigations
 workspace supports local case management, evidence timelines, scan comparisons,
 analyst notes and evidence exports. File Integrity is fixed to the project's
 `lab/` directory. Missing or invalid inputs are shown as such; the dashboard
@@ -259,7 +260,7 @@ venv/bin/python -B -m pytest -q -p no:cacheprovider
 ```
 
 Tests that change files or databases use temporary workspaces. Dashboard
-database access is read-only.
+database access is read-only; schema migrations are performed by the CLI, not by the dashboard.
 
 ## Simulations and evaluation
 
