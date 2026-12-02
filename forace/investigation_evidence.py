@@ -146,6 +146,9 @@ def export_investigation(db_path, investigation_id, output_dir):
         },
     }
     destination = Path(output_dir)
+    if destination.is_symlink():
+        raise ValueError("Export destination must not be a symbolic link")
+    destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
         raise FileExistsError("Export destination must be a new or empty directory")
     destination.mkdir(parents=True, exist_ok=True)
@@ -211,7 +214,15 @@ def verify_export(output_dir):
             return {"status": "invalid", "valid": False,
                     "message": "Unsupported export manifest format"}
         results = {}
-        for name, metadata in manifest.get("files", {}).items():
+        expected_names = {"case.json", "report.html", "timeline.csv"}
+        file_entries = manifest.get("files", {})
+        if set(file_entries) != expected_names:
+            return {"status": "invalid", "valid": False,
+                    "message": "Manifest file list is incomplete or contains unsupported paths"}
+        for name, metadata in file_entries.items():
+            if Path(name).name != name:
+                return {"status": "invalid", "valid": False,
+                        "message": "Manifest contains an unsafe file path"}
             path = directory / name
             if not path.is_file():
                 results[name] = {"status": "missing"}
