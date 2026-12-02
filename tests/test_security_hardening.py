@@ -150,3 +150,26 @@ def test_audit_checkpoint_cli_round_trip(tmp_path, capsys):
     assert '"status": "created"' in capsys.readouterr().out
     assert main(["verify-audit-checkpoint", "--db", str(db), "--checkpoint", str(checkpoint)]) == 0
     assert '"valid": true' in capsys.readouterr().out
+
+def test_export_html_documents_detached_audit_checkpoint_limitations(tmp_path):
+    from forace.investigation_evidence import export_investigation
+    from forace.investigations import create_investigation, ensure_investigation_schema
+    from forace.observations import ensure_observation_schema
+
+    db = tmp_path / "html-report.db"
+    initialize_database(db)
+    ensure_observation_schema(db)
+    ensure_investigation_schema(db)
+    case = create_investigation(db, "HTML checkpoint limitation wording")
+
+    output = tmp_path / "html-report"
+    export_investigation(db, case["id"], output)
+    report = (output / "report.html").read_text(encoding="utf-8")
+
+    assert (
+        "Optional detached SHA-256 checkpoints can anchor an audit-chain prefix"
+        in report
+    )
+    assert "retained separately from the database" in report
+    assert "not digital signatures or trusted timestamps" in report
+    assert "The local audit chain has no external trust anchor." not in report
