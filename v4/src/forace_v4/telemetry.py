@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import random
 from typing import Iterable
 
 from .models import CollectorInterval, CollectorStatus, LossReason
@@ -90,3 +91,30 @@ def simulate_bounded_queue(
         queue_capacity=queue_capacity,
         drain_every=drain_every,
     )
+
+
+
+def generate_event_stream(count: int = 1000, seed: int = 7, scope: str = "/lab") -> list[TelemetryEvent]:
+    """Generate a balanced, reproducible event stream for loss-injection tests."""
+    if count < 1:
+        raise ValueError("event count must be at least one")
+    rng = random.Random(seed)
+    classes = ("close_write", "attrib", "rename", "namespace")
+    actions = {
+        "close_write": "content_update",
+        "attrib": "metadata_update",
+        "rename": "rename",
+        "namespace": "create_or_delete",
+    }
+    events = []
+    for index in range(count):
+        event_class = classes[index % len(classes)]
+        path = f"{scope}/file-{rng.randrange(1, 51):03d}"
+        events.append(TelemetryEvent(
+            sequence=index,
+            timestamp=1000.0 + index * 0.001,
+            path=path,
+            event_class=event_class,
+            action=actions[event_class],
+        ))
+    return events
