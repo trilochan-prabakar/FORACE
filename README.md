@@ -308,7 +308,9 @@ See [evaluation methodology and results](docs/phase4-evaluation.md).
 | `venv/bin/python -B -m forace rebaseline` | Create a separately reviewed recovery trust bundle | `--source-baseline`, `--source-signature`, `--recovery-dir`, `--bundle-name` |
 | `venv/bin/python -B -m forace verify` | Compare authenticated baseline to current lab | `--lab`, `--mode smart\|hash-only`, storage options |
 | `venv/bin/python -B -m forace watch` | Watch events and reconcile periodically | `--lab`, `--mode`, `--debounce`, `--interval`, storage options |
-| `venv/bin/python -B -m forace verify-log` | Read-only audit-chain check | `--db` |\n| `venv/bin/python -B -m forace checkpoint-audit --output PATH` | Create a detached checkpoint of the current verified audit-chain head | `--db` |\n| `venv/bin/python -B -m forace verify-audit-checkpoint --checkpoint PATH` | Verify the database against a separately retained checkpoint | `--db` |
+| `venv/bin/python -B -m forace verify-log` | Read-only audit-chain check | `--db` |
+| `venv/bin/python -B -m forace checkpoint-audit --output PATH` | Create a detached checkpoint of the current verified audit-chain head | `--db` |
+| `venv/bin/python -B -m forace verify-audit-checkpoint --checkpoint PATH` | Verify the database against a separately retained checkpoint | `--db` |
 | `venv/bin/python -B -m forace report` | Print stored finding rows as JSON | `--db` |
 | `venv/bin/python -B -m forace history` | List recent scan observations and verification status | `--limit`, `--db` |
 | `venv/bin/python -B -m forace verify-evidence` | Verify scan manifests against the audit chain | `--db` |
