@@ -343,7 +343,7 @@ def verify_investigations(db_path):
                     "message": "Investigation database contains foreign-key violations"}
         events = {}
         for row in connection.execute(
-            "SELECT event_type,record_data FROM audit_log WHERE event_type LIKE 'investigation_%'"
+            "SELECT event_type,record_data FROM audit_log WHERE event_type LIKE 'investigation_%' ORDER BY id"
         ):
             data = json.loads(row["record_data"])
             events.setdefault(row["event_type"], []).append(data)
