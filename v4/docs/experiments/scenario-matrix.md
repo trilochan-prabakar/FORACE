@@ -5,7 +5,7 @@ The first deterministic corpus is intentionally small and diagnostic. Each row i
 | Scenario | Identity continuity | Namespace | State delta | Collector evidence | Expected |
 |---|---|---|---|---|---|
 | same-object-changed-in-gap | Strong, same generation | Same path | Content differs | Lost; close_write covered | blind_changed |
-| same-object-unchanged-in-gap | Strong, same generation | Same path | Endpoints match | Lost; close_write covered | baseline_consistent |
+| same-object-unchanged-in-gap | Strong, same generation | Same path | Endpoints match | Lost; close_write covered | baseline_consistent |\n| intermediate-change-and-revert | Strong, same generation | Same path | Endpoints match after transient change/reversion | Lost; close_write covered | baseline_consistent |
 | metadata-change-in-gap | Strong, same generation | Same path | Mode differs | Lost; attrib covered | blind_changed |
 | same-object-renamed-in-gap | Strong, same generation | Path changed | Endpoints match | Lost; rename covered | baseline_consistent |
 | path-replaced-new-generation | Generation differs | Same path | Content differs | Lost; close_write covered | unattributable |
