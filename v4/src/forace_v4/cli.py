@@ -73,6 +73,7 @@ def _watch(root: str, duration: float, output: str) -> int:
     observed_paths: set[str] = set()
     overflow_seen = False
     dynamic_directory_seen = False
+    final_scan_activity_seen = False
     root_path = Path(root).absolute()
     with InotifyCollector(root_path) as collector:
         started = time.time()
@@ -114,11 +115,28 @@ def _watch(root: str, duration: float, output: str) -> int:
                     last_trusted_event = event.observed_at
                     if not (event.mask & IN_ISDIR) and event.mask & (IN_MODIFY | IN_ATTRIB):
                         observed_paths.add(event_path)
+        # Keep the watch active during the closing inventory. Any events during
+        # this non-atomic scan make the final evidence window uncertain.
+        after = scan_tree(root)
+        while True:
+            batch = collector.read(timeout=0)
+            if not batch:
+                break
+            final_scan_activity_seen = True
+            for event in batch:
+                event_path = str(collector._paths.get(event.wd, root_path) / event.name) if event.name else str(collector._paths.get(event.wd, root_path))
+                event_rows.append({
+                    "wd": event.wd, "mask": event.mask, "cookie": event.cookie,
+                    "name": event.name, "path": event_path, "observed_at": event.observed_at,
+                    "event_class": event.event_class, "overflow": event.overflow,
+                    "during_final_scan": True,
+                })
+                if event.overflow:
+                    overflow_seen = True
         watched_directories = collector.watched_directories
-    after = scan_tree(root)
     completed_at = time.time()
     interval = None
-    if overflow_seen or dynamic_directory_seen:
+    if overflow_seen or dynamic_directory_seen or final_scan_activity_seen:
         interval = CollectorInterval(
             interval_id=f"inotify-gap-{os.getpid()}-{int(started * 1000)}",
             start=started, end=max(completed_at, last_trusted_event),
@@ -126,9 +144,9 @@ def _watch(root: str, duration: float, output: str) -> int:
             reason=LossReason.QUEUE_OVERFLOW if overflow_seen else LossReason.UNKNOWN,
             source_id=f"inotify:{os.getpid()}", scope=str(root_path),
             covered_event_classes=("filesystem_state",),
-            evidence_ref=("inotify:IN_Q_OVERFLOW; conservative interval begins at watch start" if overflow_seen else "inotify:dynamic_directory_watch_added; conservative session-wide uncertainty"),
+            evidence_ref=("inotify:IN_Q_OVERFLOW; conservative interval begins at watch start" if overflow_seen else "inotify:coverage_uncertainty; dynamic directory or final-scan activity observed"),
         )
-    coverage_established = not overflow_seen and not dynamic_directory_seen and not after.errors
+    coverage_established = not overflow_seen and not dynamic_directory_seen and not final_scan_activity_seen and not after.errors
     findings = reconcile(
         before.observations, after.observations, [interval] if interval and not after.errors else [],
         event_class="filesystem_state", observed_paths=observed_paths,
