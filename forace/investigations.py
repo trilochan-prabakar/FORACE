@@ -181,6 +181,14 @@ def add_finding(db_path, case_id, finding_id):
         ).fetchone()
         if finding is None:
             raise ValueError(f"Finding not found: {finding_id}")
+        if finding["scan_id"] is not None and connection.execute(
+            "SELECT 1 FROM investigation_scans WHERE investigation_id=? AND scan_id=?",
+            (case_id, finding["scan_id"]),
+        ).fetchone() is None:
+            raise ValueError(
+                f"Finding {finding_id} belongs to scan {finding['scan_id']}; "
+                "associate that scan with the investigation before adding the finding"
+            )
         connection.execute(
             "INSERT INTO investigation_findings VALUES(?,?,?)",
             (case_id, finding_id, now),

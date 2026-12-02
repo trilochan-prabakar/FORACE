@@ -62,7 +62,7 @@ python -m forace case-create --title "SSH configuration investigation" \
 python -m forace case-list
 python -m forace case-show <case-id>
 
-# Associate the relevant recorded scans and finding IDs
+# Associate the relevant recorded scans before their findings
 python -m forace case-add-scan <case-id> 12
 python -m forace case-add-scan <case-id> 15
 python -m forace case-add-finding <case-id> 7
@@ -78,9 +78,13 @@ python -m forace export-case <case-id> --output-dir reports/ssh-investigation
 python -m forace verify-export reports/ssh-investigation
 ```
 
-IDs above are examples; use IDs returned by the local database. The dashboard
-provides the same case creation, association, timeline, notes and export
-workflow under **Investigations**.
+IDs above are examples; use IDs returned by the local database. A finding with
+scan provenance can only be added after its source scan is associated with the
+case; this keeps the case export internally consistent. The dashboard provides
+the same case creation, association, timeline, notes and export workflow under
+**Investigations**. The dashboard does not run migrations or write to the database;
+run `python -m forace case-list --db <database-path>` once to initialize the V3
+schema before opening the Investigations workspace.
 
 ## Export format and verification
 

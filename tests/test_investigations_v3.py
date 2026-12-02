@@ -249,3 +249,38 @@ def test_failed_later_scan_does_not_create_false_deletion(tmp_path):
     result = compare_scans(db, first["scan_id"], failed["scan_id"])
     assert not any(row["change"] == "deleted" for row in result["changes"])
     assert any(row["classification"] == "unknown" for row in result["observation_gaps"])
+
+
+def test_finding_must_belong_to_a_scan_associated_with_the_case(tmp_path):
+    db = _database(tmp_path)
+    first, _ = _two_scans(db)
+    case = create_investigation(db, "Finding provenance")
+    with sqlite3.connect(db) as connection:
+        finding_id = connection.execute("SELECT id FROM findings").fetchone()[0]
+    with pytest.raises(ValueError, match="associate that scan"):
+        add_finding(db, case["id"], finding_id)
+    add_scan(db, case["id"], first["scan_id"])
+    add_finding(db, case["id"], finding_id)
+    assert verify_investigations(db)["valid"] is True
+
+
+def test_investigations_dashboard_checks_schema_without_mutating_database(tmp_path):
+    from forace.dashboard_investigations import _v3_schema_status
+
+    db = tmp_path / "dashboard-readonly.db"
+    initialize_database(db)
+    ensure_observation_schema(db)
+    with sqlite3.connect(db) as connection:
+        before = connection.execute("PRAGMA user_version").fetchone()[0]
+    ready, message = _v3_schema_status(db)
+    assert ready is False
+    assert "case-list" in message
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == before
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='investigations'"
+        ).fetchone() is None
+    ensure_investigation_schema(db)
+    ready, message = _v3_schema_status(db)
+    assert ready is True
+    assert message == "ready"
