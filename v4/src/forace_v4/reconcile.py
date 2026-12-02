@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from .classifier import classify
-from .models import Classification, CollectorInterval, EvidenceState, FileObservation
+from .models import Classification, CollectorInterval, CollectorStatus, FileObservation
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,8 @@ def _interval_candidates(
 
     matches = []
     for interval in intervals:
+        if interval.status not in (CollectorStatus.DEGRADED, CollectorStatus.LOST, CollectorStatus.UNKNOWN):
+            continue
         if interval.start > after.observed_at or interval.end < before.observed_at:
             continue
         scope = PurePosixPath(interval.scope)
