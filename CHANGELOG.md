@@ -2,7 +2,7 @@
 
 All notable FORACE changes are documented here.
 
-## 3.0.0 — Unreleased
+## 3.0.0 — 2026-12-02
 
 ### Added
 - Lightweight investigation cases grouping existing scans, findings, and append-only analyst notes.
