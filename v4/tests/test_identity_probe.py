@@ -16,3 +16,18 @@ def test_identity_probe_rejects_invalid_iteration_count(tmp_path):
         pass
     else:
         raise AssertionError("zero iterations must be rejected")
+
+
+def test_probe_does_not_count_missing_generation_as_a_match(tmp_path, monkeypatch):
+    from forace_v4 import identity_probe
+    from forace_v4.models import ObjectIdentity
+
+    monkeypatch.setattr(
+        identity_probe,
+        "identity_from_fd",
+        lambda fd: ObjectIdentity(1, 77, None, 1, "testfs"),
+    )
+    result = identity_probe.probe_identity_reuse(tmp_path, iterations=3)
+    assert result["inode_reuse_observations"] == 2
+    assert result["same_inode_same_generation_reuses"] == 0
+    assert result["interpretation"] == "inode reuse was observed but generation was unavailable for comparison"
