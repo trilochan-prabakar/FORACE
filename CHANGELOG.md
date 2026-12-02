@@ -2,6 +2,26 @@
 
 All notable FORACE changes are documented here.
 
+## 3.0.0 — Unreleased
+
+### Added
+- Lightweight investigation cases grouping existing scans, findings, and append-only analyst notes.
+- Audit-chain events for case creation, metadata updates, scan/finding associations, and analyst notes.
+- Deterministic cross-scan comparison of content hashes and selected metadata.
+- Explicit observation-gap classification so failed or error-covered paths are not misreported as deletions.
+- Case timelines combining scan lifecycle events, file transitions, scanner errors, findings, and analyst notes.
+- Verified case exports in JSON, HTML, and CSV with an artifact manifest and detached SHA-256 digest.
+- CLI commands for case management, timeline reconstruction, scan comparison, case verification, export, and export verification.
+- Dedicated Streamlit Investigations workspace.
+- Additive SQLite schema version 4; V1/V2 records are preserved and R01-R12 are unchanged.
+
+### Security and limitations
+- Export is refused when the source audit chain, observation ledger, or investigation records fail verification.
+- Export verification detects artifact or manifest changes when the detached digest is retained independently.
+- The export is not digitally signed and has no external timestamp or immutable storage.
+- Timelines describe point-in-time observations and do not reconstruct transient changes between scans.
+
+
 ## 2.0.0 — 2026-11-27
 
 ### Added
