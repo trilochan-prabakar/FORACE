@@ -162,3 +162,19 @@ def test_export_verification_detects_manifest_replacement(tmp_path):
     export_investigation(db, case["id"], destination)
     (destination / "manifest.json").write_text("{}", encoding="utf-8")
     assert verify_export(destination)["valid"] is False
+
+
+def test_cli_case_lifecycle_and_verification(tmp_path, capsys):
+    from forace.cli import main
+
+    db = tmp_path / "cli.db"
+    initialize_database(db)
+    ensure_observation_schema(db)
+    assert main(["case-create", "--title", "CLI investigation", "--db", str(db)]) == 0
+    created = json.loads(capsys.readouterr().out)
+    case_id = created["id"]
+    assert main(["case-note", case_id, "--note", "CLI note", "--db", str(db)]) == 0
+    capsys.readouterr()
+    assert main(["verify-case", case_id, "--db", str(db)]) == 0
+    verified = json.loads(capsys.readouterr().out)
+    assert verified["valid"] is True
