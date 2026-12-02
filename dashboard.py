@@ -888,6 +888,8 @@ def main():
         render_evaluation(load_evaluation_results(evaluation_path))
     elif page == "Scan History":
         render_scan_history(db_path)
+    elif page == "Investigations":
+        render_investigations(db_path)
     else:
         render_demo()
 
