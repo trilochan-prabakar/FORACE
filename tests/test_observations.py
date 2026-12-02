@@ -11,7 +11,7 @@ def sample():
 def test_additive_v2_migration_preserves_v1_tables(tmp_path):
     db=tmp_path/"state.db"; initialize_database(db); ensure_observation_schema(db); ensure_observation_schema(db)
     with sqlite3.connect(db) as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 4
         tables={r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"findings","audit_log","scan_runs","file_observations","observation_errors"} <= tables
 
