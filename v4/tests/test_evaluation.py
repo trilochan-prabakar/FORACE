@@ -3,7 +3,7 @@ from forace_v4.evaluation import compare_baselines, compare_path_only, run_evalu
 
 def test_synthetic_harness_is_deterministic_and_correct():
     result = run_evaluation()
-    assert result["scenario_count"] >= 8
+    assert result["scenario_count"] >= 9
     assert result["incorrect"] == 0
     assert result["accuracy"] == 1.0
     assert "not empirical evidence" in result["warning"]
