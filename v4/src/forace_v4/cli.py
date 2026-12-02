@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .classifier import classify
 from .evaluation import compare_baselines, run_evaluation
+from .inventory import scan_tree
 from .ledger import append_record, verify_ledger
 from .models import EvidenceState
 from .scenarios import default_scenarios
@@ -59,11 +60,31 @@ def _demo(output: str) -> int:
     return 0
 
 
+def _scan(root: str) -> int:
+    inventory = scan_tree(root)
+    print(json.dumps({
+        "root": inventory.root,
+        "observation_count": len(inventory.observations),
+        "error_count": len(inventory.errors),
+        "observations": [{
+            "path": item.entry.path,
+            "identity": item.identity.to_dict(),
+            "state": item.state.to_dict(),
+            "observed_at": item.observed_at,
+        } for item in inventory.observations],
+        "errors": [{"path": item.path, "error": item.error} for item in inventory.errors],
+        "warning": "Live identity generation is best-effort; inspect each observation's generation field before making continuity claims.",
+    }, indent=2))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="forace-v4", description="FORACE V4 research prototype")
     sub = parser.add_subparsers(dest="command", required=True)
     demo = sub.add_parser("demo", help="write a synthetic evidence ledger")
     demo.add_argument("--output", default="results/demo-ledger.jsonl")
+    scan = sub.add_parser("scan", help="observe regular files below a controlled lab root")
+    scan.add_argument("root")
     sub.add_parser("evaluate", help="run synthetic classification and baseline comparison")
     verify = sub.add_parser("verify-ledger", help="verify a JSONL evidence ledger")
     verify.add_argument("path")
@@ -71,6 +92,8 @@ def main() -> int:
 
     if args.command == "demo":
         return _demo(args.output)
+    if args.command == "scan":
+        return _scan(args.root)
     if args.command == "evaluate":
         print(json.dumps({
             "classifier": run_evaluation(),
