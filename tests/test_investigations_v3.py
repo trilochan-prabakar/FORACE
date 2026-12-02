@@ -206,3 +206,44 @@ def test_dashboard_routes_investigations_to_v3_workspace():
         and statement.value.args[0].id == "db_path"
         for statement in routes[0].body
     )
+
+
+def test_v3_schema_migration_preserves_existing_v2_evidence(tmp_path):
+    db = tmp_path / "v2-existing.db"
+    initialize_database(db)
+    ensure_observation_schema(db)
+    first, _ = _two_scans(db)
+    with sqlite3.connect(db) as connection:
+        before_version = connection.execute("PRAGMA user_version").fetchone()[0]
+        before_scans = connection.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0]
+        before_observations = connection.execute("SELECT COUNT(*) FROM file_observations").fetchone()[0]
+        before_findings = connection.execute("SELECT COUNT(*) FROM findings").fetchone()[0]
+    assert before_version == 3
+
+    ensure_investigation_schema(db)
+    ensure_investigation_schema(db)  # Migration must be safe to repeat.
+
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert connection.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0] == before_scans
+        assert connection.execute("SELECT COUNT(*) FROM file_observations").fetchone()[0] == before_observations
+        assert connection.execute("SELECT COUNT(*) FROM findings").fetchone()[0] == before_findings
+        assert connection.execute("SELECT id FROM scan_runs ORDER BY id").fetchall() == [(first["scan_id"],), (first["scan_id"] + 1,)]
+
+
+def test_failed_later_scan_does_not_create_false_deletion(tmp_path):
+    db = _database(tmp_path)
+    first = record_scan(
+        db, _scan("a" * 64), trigger="manual", mode="smart", findings_count=0,
+        started_at_utc="2026-01-01T10:00:00+00:00",
+        completed_at_utc="2026-01-01T10:00:01+00:00",
+    )
+    failed = record_scan(
+        db, {"files": {}, "errors": {}}, trigger="reconciliation", mode="smart",
+        findings_count=0, started_at_utc="2026-01-01T10:05:00+00:00",
+        completed_at_utc="2026-01-01T10:05:01+00:00", status="failed",
+        error_message="Synthetic scan failure",
+    )
+    result = compare_scans(db, first["scan_id"], failed["scan_id"])
+    assert not any(row["change"] == "deleted" for row in result["changes"])
+    assert any(row["classification"] == "unknown" for row in result["observation_gaps"])
