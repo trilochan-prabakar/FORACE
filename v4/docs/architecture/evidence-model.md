@@ -8,7 +8,7 @@ FORACE V4 therefore stores:
 - **Object identity:** filesystem/device context, mount context, inode number and inode generation where available.
 - **Namespace-entry identity:** the observed path, maintained separately from the object identity.
 
-The initial Linux adapter queries FS_IOC_GETVERSION as a best-effort inode-generation source. This interface is filesystem/kernel dependent. If it fails, generation is None, the identity is weak, and cross-gap continuity is not accepted.
+The initial Linux adapter queries FS_IOC_GETVERSION as a best-effort inode-generation source. This interface is filesystem/kernel dependent. If it fails, generation is None, the identity is weak, and cross-gap continuity is not accepted. A non-null generation is stronger evidence, not proof of a globally unique or permanent object identifier: generation width, reuse and wraparound semantics depend on the filesystem. Run the bounded identity probe on the actual test volume and report whether inode reuse was observed; a run with no reuse is inconclusive.
 
 ## Observation
 
@@ -52,4 +52,4 @@ A reason code describes collector health. It does not prove that a particular fi
 - baseline_consistent means endpoint equality only.
 - unattributable is an intentional safety result, not a system failure.
 - Hard-link path records must remain distinct even when object identity is shared.
-- The first implementation does not yet perform multi-gap aggregation, full mount-namespace resolution, or a complete journal/metadata transaction analysis.
+- The first implementation does not yet perform multi-gap aggregation, full mount-namespace resolution, or a complete journal/metadata transaction analysis. Its inotify collector is best-effort and must not be described as a complete audit trail.
