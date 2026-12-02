@@ -46,3 +46,20 @@ def test_truncated_header_is_rejected():
 def test_truncated_name_is_rejected():
     with pytest.raises(ValueError, match="name"):
         parse_events(HEADER.pack(1, IN_ATTRIB, 0, 8) + b"x")
+
+
+def test_linux_collector_observes_file_creation(tmp_path):
+    import platform
+    import time
+
+    if platform.system() != "Linux":
+        pytest.skip("inotify is Linux-only")
+    from forace_v4.inotify import IN_CREATE, InotifyCollector
+
+    with InotifyCollector(tmp_path) as collector:
+        (tmp_path / "created.txt").write_text("evidence")
+        deadline = time.monotonic() + 2.0
+        events = []
+        while time.monotonic() < deadline and not events:
+            events.extend(collector.read(timeout=0.1))
+        assert any(event.name == "created.txt" and event.mask & IN_CREATE for event in events)
