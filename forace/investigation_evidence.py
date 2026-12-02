@@ -155,8 +155,7 @@ def export_investigation(db_path, investigation_id, output_dir):
     temporary = Path(tempfile.mkdtemp(prefix=".forace-export-", dir=destination.parent))
     try:
         (temporary / "case.json").write_text(
-            json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "
-",
+            json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         (temporary / "report.html").write_text(
