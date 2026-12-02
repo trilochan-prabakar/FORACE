@@ -40,6 +40,7 @@ On Windows PowerShell activate with `.venv\\Scripts\\Activate.ps1`. The syntheti
 
 - `src/forace_v4/models.py` — typed evidence, identity, observation and interval models.
 - `src/forace_v4/identity.py` — Linux filesystem identity acquisition, including best-effort inode generation.
+- `src/forace_v4/identity_probe.py` — bounded inode-reuse/generation probe that cleans up its own temporary files.
 - `src/forace_v4/inotify.py` — recursive Linux inotify event collection and queue-overflow recognition.
 - `src/forace_v4/observer.py` — safe regular-file observation and SHA-256 state.
 - `src/forace_v4/classifier.py` — deterministic four-state evidence classifier.
@@ -51,7 +52,7 @@ On Windows PowerShell activate with `.venv\\Scripts\\Activate.ps1`. The syntheti
 
 ## Important identity caveat
 
-The initial live-observation adapter targets Linux. It records device, inode and mount context, and attempts to obtain inode generation using `FS_IOC_GETVERSION`. The ioctl may be unavailable, unsupported by the filesystem, blocked, or unsuitable in a particular environment. When generation is missing, identity is marked weak; the classifier must not treat device+inode alone as durable proof across a blind interval.
+The initial live-observation adapter targets Linux. It records device, inode and mount context, and attempts to obtain inode generation using `FS_IOC_GETVERSION`. The ioctl may be unavailable, unsupported by the filesystem, blocked, or unsuitable in a particular environment. When generation is missing, identity is marked weak; the classifier must not treat device+inode alone as durable proof across a blind interval. A returned generation makes the tuple stronger for this prototype, not mathematically unique or permanent: generation values may be finite, reused or affected by filesystem-specific semantics.
 
 The prototype does not yet claim support for every filesystem, mount namespace, network filesystem, overlay filesystem, or Windows. The synthetic evidence engine is portable; live identity guarantees are not.
 
