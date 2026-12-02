@@ -26,11 +26,19 @@ class Inventory:
 def scan_tree(root: str | os.PathLike[str]) -> Inventory:
     """Observe regular files below root without traversing symlink directories."""
     base = Path(root).absolute()
+    if base.is_symlink():
+        raise ValueError("inventory root must not be a symlink")
     if not base.exists() or not base.is_dir():
         raise NotADirectoryError(str(base))
     observations: list[FileObservation] = []
     errors: list[ScanError] = []
-    for current, directories, filenames in os.walk(base, topdown=True, followlinks=False):
+
+    def record_walk_error(exc: OSError) -> None:
+        errors.append(ScanError(str(getattr(exc, "filename", None) or base), str(exc)))
+
+    for current, directories, filenames in os.walk(
+        base, topdown=True, followlinks=False, onerror=record_walk_error
+    ):
         current_path = Path(current)
         kept_dirs = []
         for name in directories:
