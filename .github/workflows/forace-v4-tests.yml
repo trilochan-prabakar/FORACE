@@ -26,3 +26,6 @@ jobs:
       - run: pytest -q
       - run: python -m forace_v4.cli evaluate
       - run: python -m forace_v4.cli evaluate --generated 1000 --seed 42
+      - run: python -m forace_v4.cli simulate-telemetry --events 1000 --capacity 64 --drain-every 128 --seed 7 --output /tmp/forace-telemetry.jsonl
+      - run: mkdir -p /tmp/forace-identity-probe
+      - run: python -m forace_v4.cli probe-identity /tmp/forace-identity-probe --iterations 64 --output /tmp/forace-identity-probe.json
