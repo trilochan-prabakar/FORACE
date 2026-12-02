@@ -13,7 +13,7 @@ def test_generated_dataset_classifies_all_seeded_cases():
     scenarios = generate_scenarios(90, seed=42)
     result = run_evaluation(scenarios)
     assert result["scenario_count"] == 90
-    assert result["incorrect"] == 0
+    assert result["incorrect"] == 0, [row for row in result["rows"] if not row["correct"]]
     assert result["accuracy"] == 1.0
 
 
