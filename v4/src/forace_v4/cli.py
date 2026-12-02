@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from .classifier import classify
+from .datasets import generate_scenarios
 from .evaluation import compare_baselines, run_evaluation
 from .inventory import scan_tree
 from .ledger import append_record, verify_ledger
@@ -85,7 +86,9 @@ def main() -> int:
     demo.add_argument("--output", default="results/demo-ledger.jsonl")
     scan = sub.add_parser("scan", help="observe regular files below a controlled lab root")
     scan.add_argument("root")
-    sub.add_parser("evaluate", help="run synthetic classification and baseline comparison")
+    evaluate = sub.add_parser("evaluate", help="run synthetic classification and baseline comparison")
+    evaluate.add_argument("--generated", type=int, default=0, help="generate this many seeded scenarios instead of the fixed corpus")
+    evaluate.add_argument("--seed", type=int, default=7, help="random seed for generated scenarios")
     verify = sub.add_parser("verify-ledger", help="verify a JSONL evidence ledger")
     verify.add_argument("path")
     args = parser.parse_args()
@@ -95,9 +98,13 @@ def main() -> int:
     if args.command == "scan":
         return _scan(args.root)
     if args.command == "evaluate":
+        scenarios = generate_scenarios(args.generated, args.seed) if args.generated else None
         print(json.dumps({
-            "classifier": run_evaluation(),
-            "baseline_comparison": compare_baselines(),
+            "classifier": run_evaluation(scenarios),
+            "baseline_comparison": compare_baselines(scenarios),
+            "dataset": {"kind": "seeded_synthetic" if scenarios is not None else "fixed_scenarios",
+                        "count": args.generated if scenarios is not None else None,
+                        "seed": args.seed if scenarios is not None else None},
         }, indent=2))
         return 0
     if args.command == "verify-ledger":
