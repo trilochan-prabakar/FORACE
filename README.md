@@ -75,8 +75,8 @@ The project aims to:
 - SQLite findings linked to their originating scan through `scan_id`, with sequential SHA-256 hash-chained audit records.
 - V2 scan lifecycle history with per-file SHA-256/metadata observations, explicit partial/failed scan states, and audit-linked manifest verification. Scan observations, findings, and their audit events are committed atomically.
 - V3 evidence-centric investigation cases grouping scans, findings and analyst notes; deterministic cross-scan comparison; chronological case timelines; and verified JSON, HTML and CSV exports with a detached SHA-256 manifest digest.
-- Read-only Streamlit views for system status, findings, ATT&CK links, audit
-  events, and measured evaluation output.
+- Streamlit dashboard views for system status, findings, ATT&CK links, audit
+  events, measured evaluation output, and a local investigation workspace.
 - Isolated attack and benign simulations, an evaluation CSV/report generator,
   and a repeatable temporary-workspace demonstration.
 
