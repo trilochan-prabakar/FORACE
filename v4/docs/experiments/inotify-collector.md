@@ -22,7 +22,7 @@ While the watch command is running, use a second terminal to modify, rename, chm
 ## Coverage and abstention rules
 
 - The collector recursively watches existing directories and does not follow symlink directories.
-- If queue overflow (IN_Q_OVERFLOW) is observed, the session is marked lost. Because inotify does not report the exact first dropped event, the interval is conservatively widened to the complete watch session.
+- If queue overflow (IN_Q_OVERFLOW) is observed, the session is marked lost. Because inotify does not report the exact first dropped event, the interval begins at the last trusted event before loss detection (or watch start if none was seen) and ends after the closing inventory. This is a conservative lower bound, not an exact first-drop timestamp.
 - A directory created or moved into the tree requires a new watch. Events may occur before the new watch is installed, so the current version marks the session uncertain rather than claiming complete coverage.
 - The closing inventory is taken while the watcher remains active. If events occur during that non-atomic scan, the session is marked uncertain.
 - If the baseline inventory is incomplete or activity occurs while establishing it, the run aborts instead of claiming a clean baseline.
