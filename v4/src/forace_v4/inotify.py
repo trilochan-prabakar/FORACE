@@ -126,7 +126,10 @@ class InotifyCollector:
         self._paths[wd] = path
 
     def add_tree(self, root: Path) -> None:
-        for current, directories, _ in os.walk(root, followlinks=False):
+        def raise_walk_error(error: OSError) -> None:
+            raise error
+
+        for current, directories, _ in os.walk(root, followlinks=False, onerror=raise_walk_error):
             current_path = Path(current)
             self.add_directory(current_path)
             directories[:] = [name for name in directories
@@ -153,9 +156,7 @@ class InotifyCollector:
                 try:
                     self.add_tree(candidate)
                 except OSError:
-                    # The caller sees an explicit watch-registration error in
-                    # the collector error stream in a future adapter revision.
-                    # Do not silently claim full recursive coverage.
+                    # Abort rather than silently claim full recursive coverage.
                     raise
         return events
 
