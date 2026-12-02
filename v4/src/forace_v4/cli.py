@@ -159,6 +159,7 @@ def _watch(root: str, duration: float, output: str) -> int:
         "started_at": started, "completed_at": completed_at, "duration_seconds": duration,
         "collector": "linux-inotify-recursive", "watched_directories": watched_directories,
         "queue_overflow_seen": overflow_seen, "dynamic_directory_seen": dynamic_directory_seen,
+        "final_scan_activity_seen": final_scan_activity_seen,
         "coverage_established": coverage_established,
         "pre_scan_errors": len(before.errors), "post_scan_errors": len(after.errors),
         "limitations": [
@@ -189,6 +190,7 @@ def _watch(root: str, duration: float, output: str) -> int:
     result = {
         "ledger": str(target), "events": len(event_rows), "queue_overflow_seen": overflow_seen,
         "dynamic_directory_seen": dynamic_directory_seen,
+        "final_scan_activity_seen": final_scan_activity_seen,
         "coverage_established": coverage_established, "findings": len(findings),
         "pre_scan_errors": len(before.errors), "post_scan_errors": len(after.errors),
         "verification": verify_ledger(target),
