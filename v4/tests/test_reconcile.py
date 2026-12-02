@@ -26,3 +26,30 @@ def test_missing_and_new_entries_are_not_assumed_to_be_deletion_or_creation():
     result = reconcile([before], [after])
     assert {item.outcome for item in result} == {"missing_after", "new_after"}
     assert all(item.classification is None for item in result)
+
+
+def test_multiple_hardlink_namespace_candidates_remain_ambiguous():
+    scenario = next(s for s in default_scenarios() if s.name == "same-object-renamed-in-gap")
+    before_second = type(scenario.before)(
+        scenario.before.observed_at,
+        type(scenario.before.entry)("/lab/old-hardlink", scenario.before.identity),
+        scenario.before.state,
+        scenario.before.source,
+        scenario.before.verified,
+    )
+    after_second = type(scenario.after)(
+        scenario.after.observed_at,
+        type(scenario.after.entry)("/lab/new-hardlink", scenario.after.identity),
+        scenario.after.state,
+        scenario.after.source,
+        scenario.after.verified,
+    )
+    result = reconcile(
+        [scenario.before, before_second],
+        [scenario.after, after_second],
+        [scenario.interval],
+        event_class="rename",
+    )
+    assert len(result) == 4
+    assert {item.outcome for item in result} == {"ambiguous_identity"}
+    assert all(item.classification is None for item in result)
