@@ -53,3 +53,10 @@ A reason code describes collector health. It does not prove that a particular fi
 - unattributable is an intentional safety result, not a system failure.
 - Hard-link path records must remain distinct even when object identity is shared.
 - The first implementation does not yet perform multi-gap aggregation, full mount-namespace resolution, or a complete journal/metadata transaction analysis. Its inotify collector is best-effort and must not be described as a complete audit trail.
+
+
+## Evidence-ledger integrity boundary
+
+The JSONL ledger chains records with SHA-256, validates each payload and previous-record hash, and fsyncs each append. This detects accidental edits, partial rewrites and changes to individual records when the expected chain head is retained.
+
+It is **not** an authenticated audit log against an attacker who can rewrite the entire ledger and recompute every hash. For stronger tamper evidence, export and independently preserve the final chain hash (and preferably signed session metadata) outside the monitored host, such as in a separate trusted system. The current CLI does not implement remote anchoring or digital signatures. Concurrent writers to one ledger are not supported.
