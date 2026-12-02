@@ -7,6 +7,7 @@ from pathlib import Path
 from forace.store import _append_audit_in_transaction, _verify_audit_connection, canonical_json, get_connection
 
 SCHEMA_VERSION = 4
+MAX_SUPPORTED_SCHEMA_VERSION = 5  # V3 adds investigation tables without changing V2 observations.
 
 def _now():
     return datetime.now(timezone.utc).isoformat()
@@ -24,8 +25,8 @@ def ensure_observation_schema(db_path):
     connection = get_connection(db_path)
     try:
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version > SCHEMA_VERSION:
-            raise RuntimeError(f"Database schema {version} is newer than supported schema {SCHEMA_VERSION}")
+        if version > MAX_SUPPORTED_SCHEMA_VERSION:
+            raise RuntimeError(f"Database schema {version} is newer than supported schema {MAX_SUPPORTED_SCHEMA_VERSION}")
         connection.executescript("""
         CREATE TABLE IF NOT EXISTS scan_runs (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,7 +57,8 @@ def ensure_observation_schema(db_path):
         if "scan_id" not in columns:
             connection.execute("ALTER TABLE findings ADD COLUMN scan_id INTEGER REFERENCES scan_runs(id)")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_findings_scan_id ON findings(scan_id)")
-        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        if version < SCHEMA_VERSION:
+            connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         connection.commit()
     finally:
         connection.close()

@@ -1,5 +1,7 @@
+import ast
 import json
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -11,7 +13,7 @@ from forace.investigations import (
     add_finding, add_note, add_scan, create_investigation,
     ensure_investigation_schema, update_investigation, verify_investigations,
 )
-from forace.observations import ensure_observation_schema, record_scan
+from forace.observations import ensure_observation_schema, record_failed_scan, record_scan
 from forace.store import initialize_database
 
 
@@ -178,3 +180,72 @@ def test_cli_case_lifecycle_and_verification(tmp_path, capsys):
     assert main(["verify-case", case_id, "--db", str(db)]) == 0
     verified = json.loads(capsys.readouterr().out)
     assert verified["valid"] is True
+
+
+def test_dashboard_routes_investigations_to_v3_workspace():
+    dashboard_path = Path(__file__).resolve().parents[1] / "dashboard.py"
+    tree = ast.parse(dashboard_path.read_text(encoding="utf-8"))
+    main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
+    routes = [
+        node for node in ast.walk(main)
+        if isinstance(node, ast.If)
+        and isinstance(node.test, ast.Compare)
+        and isinstance(node.test.left, ast.Name)
+        and node.test.left.id == "page"
+        and any(isinstance(value, ast.Constant) and value.value == "Investigations"
+                for value in node.test.comparators)
+    ]
+    assert len(routes) == 1
+    assert any(
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Call)
+        and isinstance(statement.value.func, ast.Name)
+        and statement.value.func.id == "render_investigations"
+        and len(statement.value.args) == 1
+        and isinstance(statement.value.args[0], ast.Name)
+        and statement.value.args[0].id == "db_path"
+        for statement in routes[0].body
+    )
+
+
+def test_v3_schema_migration_preserves_existing_v2_evidence(tmp_path):
+    db = tmp_path / "v2-existing.db"
+    initialize_database(db)
+    ensure_observation_schema(db)
+    first, _ = _two_scans(db)
+    with sqlite3.connect(db) as connection:
+        before_version = connection.execute("PRAGMA user_version").fetchone()[0]
+        before_scans = connection.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0]
+        before_observations = connection.execute("SELECT COUNT(*) FROM file_observations").fetchone()[0]
+        before_findings = connection.execute("SELECT COUNT(*) FROM findings").fetchone()[0]
+    assert before_version == 4
+
+    ensure_investigation_schema(db)
+    ensure_investigation_schema(db)  # Migration must be safe to repeat.
+    ensure_observation_schema(db)  # V2 helpers must not downgrade a V3 database.
+
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='investigations'"
+        ).fetchone() is not None
+        assert connection.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0] == before_scans
+        assert connection.execute("SELECT COUNT(*) FROM file_observations").fetchone()[0] == before_observations
+        assert connection.execute("SELECT COUNT(*) FROM findings").fetchone()[0] == before_findings
+        assert connection.execute("SELECT id FROM scan_runs ORDER BY id").fetchall() == [(first["scan_id"],), (first["scan_id"] + 1,)]
+
+
+def test_failed_later_scan_does_not_create_false_deletion(tmp_path):
+    db = _database(tmp_path)
+    first = record_scan(
+        db, _scan("a" * 64), trigger="manual", mode="smart", findings_count=0,
+        started_at_utc="2026-01-01T10:00:00+00:00",
+        completed_at_utc="2026-01-01T10:00:01+00:00",
+    )
+    failed = record_failed_scan(
+        db, trigger="reconciliation", mode="smart",
+        error_message="Synthetic scan failure",
+    )
+    result = compare_scans(db, first["scan_id"], failed["scan_id"])
+    assert not any(row["change"] == "deleted" for row in result["changes"])
+    assert any(row["classification"] == "unknown" for row in result["observation_gaps"])

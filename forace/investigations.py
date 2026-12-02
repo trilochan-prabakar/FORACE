@@ -26,8 +26,8 @@ def ensure_investigation_schema(db_path):
     connection = get_connection(db_path)
     try:
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version > 4:
-            raise RuntimeError(f"Database schema {version} is newer than supported schema 4")
+        if version > 5:
+            raise RuntimeError(f"Database schema {version} is newer than supported schema 5")
         required = {"scan_runs", "file_observations", "observation_errors"}
         present = {r[0] for r in connection.execute(
             "SELECT name FROM sqlite_master WHERE type='table'"
@@ -68,7 +68,7 @@ def ensure_investigation_schema(db_path):
         CREATE INDEX IF NOT EXISTS idx_investigation_findings_finding
             ON investigation_findings(finding_id);
         """)
-        connection.execute("PRAGMA user_version = 4")
+        connection.execute("PRAGMA user_version = 5")
         connection.commit()
     finally:
         connection.close()
