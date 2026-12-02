@@ -17,7 +17,7 @@ A file observation includes:
 - namespace path;
 - object identity;
 - SHA-256 content digest;
-- size, mode, mtime, uid and gid;
+- size, mode, mtime, ctime, uid and gid;
 - source and verification status.
 
 The observer opens the final path component with O_NOFOLLOW, requires a regular file, hashes through one descriptor, and checks selected metadata before/after reading. This reduces symlink and concurrent-read hazards but is not a complete race-free filesystem snapshot.
