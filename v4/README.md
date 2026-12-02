@@ -32,7 +32,7 @@ pytest
 python -m forace_v4.cli demo
 ```
 
-On Windows PowerShell activate with `.venv\\Scripts\\Activate.ps1`. The synthetic demo and core tests are platform-independent.
+On Windows PowerShell activate with `.venv\\Scripts\\Activate.ps1`. The synthetic classifier/evaluation engine is portable; the live identity adapter and no-follow observer are Linux-oriented.
 
 ## Repository layout
 
