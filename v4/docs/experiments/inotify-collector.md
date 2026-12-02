@@ -10,7 +10,7 @@ Use a disposable lab directory, not system directories or production data:
 
 ~~~bash
 mkdir -p ./forace-lab/subdir
-printf 'baseline\\n' > ./forace-lab/subdir/example.txt
+printf 'baseline\n' > ./forace-lab/subdir/example.txt
 
 python -m forace_v4.cli scan ./forace-lab
 python -m forace_v4.cli watch ./forace-lab --duration 60 --output results/live-watch.jsonl
