@@ -400,7 +400,7 @@ def verify_investigations(db_path):
             ],
             "investigation_finding_added": [
                 {"investigation_id": r["investigation_id"], "finding_id": r["finding_id"],
-                 "scan_id": f["scan_id"], "added_at_utc": r["added_at_utc"]}
+                 "scan_id": r["scan_id"], "added_at_utc": r["added_at_utc"]}
                 for r in connection.execute(
                     "SELECT x.investigation_id,x.finding_id,x.added_at_utc,f.scan_id FROM investigation_findings x "
                     "JOIN findings f ON f.id=x.finding_id"
