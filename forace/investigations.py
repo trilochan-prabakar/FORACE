@@ -91,6 +91,17 @@ def _event(connection, event_type, payload, timestamp):
     )
 
 
+def _touch_case(connection, case_id, timestamp):
+    row = connection.execute(
+        "SELECT title,description,status FROM investigations WHERE id=?", (case_id,)
+    ).fetchone()
+    _event(connection, "investigation_updated", {
+        "investigation_id": case_id, "title": row["title"],
+        "description": row["description"], "status": row["status"],
+        "updated_at_utc": timestamp,
+    }, timestamp)
+
+
 def create_investigation(db_path, title, description=""):
     if not isinstance(title, str) or not title.strip() or len(title.strip()) > 200:
         raise ValueError("title must contain 1-200 non-whitespace characters")
@@ -144,6 +155,7 @@ def add_scan(db_path, case_id, scan_id):
         connection.execute(
             "UPDATE investigations SET updated_at_utc=? WHERE id=?", (now, case_id)
         )
+        _touch_case(connection, case_id, now)
         _event(connection, "investigation_scan_added", {
             "investigation_id": case_id, "scan_id": scan_id, "added_at_utc": now,
         }, now)
@@ -176,6 +188,7 @@ def add_finding(db_path, case_id, finding_id):
         connection.execute(
             "UPDATE investigations SET updated_at_utc=? WHERE id=?", (now, case_id)
         )
+        _touch_case(connection, case_id, now)
         _event(connection, "investigation_finding_added", {
             "investigation_id": case_id, "finding_id": finding_id,
             "scan_id": finding["scan_id"], "added_at_utc": now,
@@ -204,6 +217,7 @@ def add_note(db_path, case_id, note):
         connection.execute(
             "UPDATE investigations SET updated_at_utc=? WHERE id=?", (now, case_id)
         )
+        _touch_case(connection, case_id, now)
         _event(connection, "investigation_note_added", {
             "investigation_id": case_id, "note_id": cursor.lastrowid,
             "note": note.strip(), "created_at_utc": now,
@@ -388,7 +402,7 @@ def verify_investigations(db_path):
                 {"investigation_id": r["investigation_id"], "finding_id": r["finding_id"],
                  "scan_id": f["scan_id"], "added_at_utc": r["added_at_utc"]}
                 for r in connection.execute(
-                    "SELECT x.investigation_id,x.finding_id,f.scan_id FROM investigation_findings x "
+                    "SELECT x.investigation_id,x.finding_id,x.added_at_utc,f.scan_id FROM investigation_findings x "
                     "JOIN findings f ON f.id=x.finding_id"
                 )
             ],
