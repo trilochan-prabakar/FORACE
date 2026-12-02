@@ -242,7 +242,7 @@ def main() -> int:
         result = probe_identity_reuse(args.root, args.iterations)
         target = Path(args.output)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+        target.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(result, indent=2))
         print(f"report: {target}")
         return 0
