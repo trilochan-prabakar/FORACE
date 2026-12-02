@@ -53,3 +53,14 @@ def test_multiple_hardlink_namespace_candidates_remain_ambiguous():
     assert len(result) == 4
     assert {item.outcome for item in result} == {"ambiguous_identity"}
     assert all(item.classification is None for item in result)
+
+
+def test_direct_event_evidence_classifies_changed_object_as_observed():
+    scenario = next(s for s in default_scenarios() if s.name == "divergence-without-known-gap")
+    result = reconcile(
+        [scenario.before], [scenario.after], [],
+        event_class="filesystem_state",
+        observed_paths={"/lab/e"},
+        coverage_established=True,
+    )
+    assert result[0].classification.state is EvidenceState.OBSERVED_MODIFIED
