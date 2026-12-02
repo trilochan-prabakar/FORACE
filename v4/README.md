@@ -48,7 +48,7 @@ On Windows PowerShell activate with `.venv\\Scripts\\Activate.ps1`. The syntheti
 - `src/forace_v4/scenarios.py` — controlled synthetic ground-truth scenarios.
 - `src/forace_v4/evaluation.py` — metrics and baseline comparisons.
 - `tests/` — unit and regression tests.
-- `docs/` — research model, architecture, experimental protocol, inotify adapter guide and limitations.
+- `docs/` — research model, architecture, experimental protocol, inotify adapter guide, telemetry simulator assumptions and limitations.
 
 ## Important identity caveat
 
