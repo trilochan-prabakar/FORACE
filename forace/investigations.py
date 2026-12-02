@@ -331,52 +331,67 @@ def verify_investigations(db_path):
         ):
             data = json.loads(row["record_data"])
             events.setdefault(row["event_type"], []).append(data)
-        expected = {
-            "investigation_created": [],
-            "investigation_scan_added": [],
-            "investigation_finding_added": [],
-            "investigation_note_added": [],
-            "investigation_updated": [],
+        created = events.get("investigation_created", [])
+        current_cases = {
+            row["id"]: row for row in connection.execute("SELECT * FROM investigations")
         }
-        expected["investigation_created"] = [
-            {"investigation_id": r["id"], "title": r["title"],
-             "description": r["description"], "status": "open"}
-            for r in connection.execute("SELECT * FROM investigations")
-        ]
-        expected["investigation_scan_added"] = [
-            {"investigation_id": r["investigation_id"], "scan_id": r["scan_id"]}
-            for r in connection.execute("SELECT * FROM investigation_scans")
-        ]
-        expected["investigation_finding_added"] = [
-            {"investigation_id": r["investigation_id"], "finding_id": r["finding_id"],
-             "scan_id": f["scan_id"]}
-            for r in connection.execute(
-                "SELECT x.investigation_id,x.finding_id,f.scan_id FROM investigation_findings x "
-                "JOIN findings f ON f.id=x.finding_id"
-            )
-        ]
-        expected["investigation_note_added"] = [
-            {"investigation_id": r["investigation_id"], "note_id": r["id"], "note": r["note"]}
-            for r in connection.execute("SELECT * FROM investigation_notes")
-        ]
+        created_by_id = {}
+        for item in created:
+            case_id = item.get("investigation_id")
+            if not isinstance(case_id, str) or case_id in created_by_id:
+                return {"status": "invalid", "valid": False,
+                        "message": "Missing or duplicate investigation creation audit event"}
+            created_by_id[case_id] = item
+        if set(created_by_id) != set(current_cases):
+            return {"status": "invalid", "valid": False,
+                    "message": "Investigation records do not match creation audit events"}
+
+        # Reconstruct the expected current case state from its creation event and
+        # subsequent update events; this detects edits that bypassed the audit log.
+        latest_state = {
+            case_id: {
+                "investigation_id": case_id, "title": item.get("title"),
+                "description": item.get("description"), "status": item.get("status"),
+            }
+            for case_id, item in created_by_id.items()
+        }
+        for item in events.get("investigation_updated", []):
+            case_id = item.get("investigation_id")
+            if case_id not in latest_state:
+                return {"status": "invalid", "valid": False,
+                        "message": "Update audit event references an unknown investigation"}
+            latest_state[case_id] = item
+        current_state = {
+            case_id: {
+                "investigation_id": case_id, "title": row["title"],
+                "description": row["description"], "status": row["status"],
+            }
+            for case_id, row in current_cases.items()
+        }
+        if latest_state != current_state:
+            return {"status": "invalid", "valid": False,
+                    "message": "Investigation current state does not match its audit history"}
+
+        expected = {
+            "investigation_scan_added": [
+                {"investigation_id": r["investigation_id"], "scan_id": r["scan_id"]}
+                for r in connection.execute("SELECT * FROM investigation_scans")
+            ],
+            "investigation_finding_added": [
+                {"investigation_id": r["investigation_id"], "finding_id": r["finding_id"],
+                 "scan_id": f["scan_id"]}
+                for r in connection.execute(
+                    "SELECT x.investigation_id,x.finding_id,f.scan_id FROM investigation_findings x "
+                    "JOIN findings f ON f.id=x.finding_id"
+                )
+            ],
+            "investigation_note_added": [
+                {"investigation_id": r["investigation_id"], "note_id": r["id"], "note": r["note"]}
+                for r in connection.execute("SELECT * FROM investigation_notes")
+            ],
+        }
         for event_type, expected_rows in expected.items():
             actual_rows = events.get(event_type, [])
-            if event_type == "investigation_updated":
-                # Updates are append-only audit events; the last event must match current state.
-                latest = {}
-                for item in actual_rows:
-                    latest[item["investigation_id"]] = item
-                actual_rows = list(latest.values())
-                current = [{
-                    "investigation_id": r["id"], "title": r["title"],
-                    "description": r["description"], "status": r["status"],
-                } for r in connection.execute("SELECT * FROM investigations")]
-                if sorted(actual_rows, key=lambda x: x["investigation_id"]) != sorted(
-                    current, key=lambda x: x["investigation_id"]
-                ):
-                    return {"status": "invalid", "valid": False,
-                            "message": "Investigation current state does not match its audit history"}
-                continue
             if sorted(actual_rows, key=canonical_json) != sorted(expected_rows, key=canonical_json):
                 return {"status": "invalid", "valid": False,
                         "message": f"Investigation records do not match {event_type} audit events"}
