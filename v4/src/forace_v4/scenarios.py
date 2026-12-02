@@ -25,7 +25,7 @@ def _obs(path: str, *, inode: int, generation: int | None, digest: str,
     return FileObservation(
         observed_at=at,
         entry=NamespaceEntry(path, ident),
-        state=FileState(digest, size, mode, int(at * 1_000_000_000), 1000, 1000),
+        state=FileState(digest, size, mode, 1_000_000_000, 1000, 1000),
         source="synthetic-ground-truth",
         verified=True,
     )
@@ -35,7 +35,7 @@ def default_scenarios() -> list[Scenario]:
     gap = CollectorInterval(
         interval_id="gap-overflow-001", start=10.0, end=20.0,
         status=CollectorStatus.LOST, reason=LossReason.QUEUE_OVERFLOW,
-        source_id="synthetic-watcher", scope="/lab", covered_event_classes=("close_write",),
+        source_id="synthetic-watcher", scope="/lab", covered_event_classes=("close_write", "attrib", "rename"),
         evidence_ref="scenario:queue-overflow",
     )
     no_gap = None
@@ -46,6 +46,12 @@ def default_scenarios() -> list[Scenario]:
         Scenario("same-object-unchanged-in-gap", _obs("/lab/b", inode=11, generation=101, digest="c"*64, at=9),
                  _obs("/lab/b", inode=11, generation=101, digest="c"*64, at=21), gap,
                  EvidenceState.BASELINE_CONSISTENT, "Same generation; endpoint content and metadata match."),
+        Scenario("metadata-change-in-gap", _obs("/lab/meta", inode=16, generation=106, digest="m"*64, at=9),
+                 _obs("/lab/meta", inode=16, generation=106, digest="m"*64, at=21, mode=0o644), gap,
+                 EvidenceState.BLIND_CHANGED, "Same object and content; mode metadata differs across the gap."),
+        Scenario("same-object-renamed-in-gap", _obs("/lab/old-name", inode=17, generation=107, digest="n"*64, at=9),
+                 _obs("/lab/new-name", inode=17, generation=107, digest="n"*64, at=21), gap,
+                 EvidenceState.BASELINE_CONSISTENT, "Same identified object is observed under a different namespace path."),
         Scenario("path-replaced-new-generation", _obs("/lab/c", inode=12, generation=102, digest="d"*64, at=9),
                  _obs("/lab/c", inode=12, generation=103, digest="e"*64, at=21), gap,
                  EvidenceState.UNATTRIBUTABLE, "Same path and inode number but different generation."),
