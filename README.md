@@ -17,6 +17,27 @@ a hash-chained audit log, repeatable simulations, and a Streamlit dashboard.
 > and SQLite database under `data/`. Optional recovery bundles are created
 > only through the explicit recovery workflow described below.
 
+## Quick demo
+
+On Linux or WSL2, install the locked dependencies, then run the isolated demonstration:
+
+```bash
+python3 -m venv venv
+venv/bin/python -m pip install -r requirements-lock.txt
+venv/bin/python -B demo.py
+```
+
+The demo creates a disposable copy of the synthetic lab, authenticates a fresh
+baseline, applies one safe SSH configuration-text change, and reports the R01
+finding with its severity and ATT&CK reference. It does not change host SSH
+settings or execute the simulated configuration content. The temporary
+workspace is removed automatically unless `--keep` is supplied. See
+[the demonstration guide](docs/demo-guide.md) for the dashboard walkthrough.
+
+<p align="center">
+  <img src="docs/images/forace-data-flow.svg" alt="FORACE data flow from authenticated baseline and safe scanner through semantic detection, transactional evidence, audit verification and investigation exports" width="100%">
+</p>
+
 ## Contents
 
 - [Problem and objectives](#problem-and-objectives)
