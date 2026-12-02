@@ -31,10 +31,10 @@ Linux ext4 exposes inode generation through `FS_IOC_GETVERSION`; this is filesys
 ## Research phases
 
 - [x] Targeted prior-art screening and candidate refinement
-- [ ] Phase 1 — Formal research specification and novelty boundary
-- [ ] Phase 2 — Identity, interval and evidence-state model
+- [x] Phase 1 — Formal research specification and novelty boundary
+- [x] Phase 2 — Identity, interval and evidence-state model (prototype baseline)
 - [ ] Phase 3 — Ground-truth dataset and telemetry-degradation harness
-- [ ] Phase 4 — Deterministic evidence engine
+- [x] Phase 4 — Deterministic evidence engine (prototype baseline)
 - [ ] Phase 5 — Optional ML investigation (only if it adds measurable value)
 - [ ] Phase 6 — Comparative evaluation and ablations
 - [ ] Phase 7 — Robustness and adversarial testing
@@ -56,3 +56,10 @@ Linux ext4 exposes inode generation through `FS_IOC_GETVERSION`; this is filesys
 8. Do not report results, benchmarks or novelty percentages before evidence exists.
 9. V3 remains untouched.
 10. The unrelated SQLCipher WAL proposal on branch `v4/research-foundation` is not part of this research direction and must not be merged.
+
+
+## Implementation status (2 December 2026)
+
+A runnable prototype now exists in the [v4/ implementation subtree](../../tree/v4/identity-continuity-research/v4). It includes typed identity/evidence models, Linux observation and inventory scanning, collector-health interval lifecycle, path/identity reconciliation, a four-state classifier, a tamper-evident JSONL ledger, fixed and seeded synthetic datasets, comparative baselines, tests and GitHub Actions CI.
+
+The synthetic harness is not a real collector-loss dataset. The following remain open: a live event collector with measured loss signals, validated ext4 inode-generation experiments, broader baseline implementations, multi-gap aggregation, and full empirical evaluation. Do not treat synthetic correctness as production accuracy or as proof of research novelty.
