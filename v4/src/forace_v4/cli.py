@@ -5,8 +5,10 @@ import argparse
 import json
 from pathlib import Path
 
-from .evaluation import compare_path_only, run_evaluation
+from .classifier import classify
+from .evaluation import compare_baselines, run_evaluation
 from .ledger import append_record, verify_ledger
+from .models import EvidenceState
 from .scenarios import default_scenarios
 
 
@@ -16,10 +18,20 @@ def _demo(output: str) -> int:
     if target.exists():
         target.unlink()
     for scenario in default_scenarios():
+        observed = scenario.expected is EvidenceState.OBSERVED_MODIFIED
+        classification = classify(
+            scenario.before,
+            scenario.after,
+            scenario.interval,
+            observed_change=observed,
+            coverage_established=observed,
+            event_class="close_write",
+        )
         payload = {
             "scenario": scenario.name,
-            "expected": scenario.expected.value,
+            "ground_truth": scenario.expected.value,
             "description": scenario.description,
+            "classification": classification.to_dict(),
             "before": {
                 "path": scenario.before.entry.path,
                 "identity": scenario.before.identity.to_dict(),
@@ -38,6 +50,8 @@ def _demo(output: str) -> int:
                 "end": scenario.interval.end,
                 "status": scenario.interval.status.value,
                 "reason": scenario.interval.reason.value if scenario.interval.reason else None,
+                "scope": scenario.interval.scope,
+                "covered_event_classes": list(scenario.interval.covered_event_classes),
             },
         }
         append_record(target, payload)
@@ -58,7 +72,10 @@ def main() -> int:
     if args.command == "demo":
         return _demo(args.output)
     if args.command == "evaluate":
-        print(json.dumps({"classifier": run_evaluation(), "baseline_comparison": compare_path_only()}, indent=2))
+        print(json.dumps({
+            "classifier": run_evaluation(),
+            "baseline_comparison": compare_baselines(),
+        }, indent=2))
         return 0
     if args.command == "verify-ledger":
         result = verify_ledger(args.path)
