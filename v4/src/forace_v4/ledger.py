@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +16,9 @@ def _canonical(record: dict[str, Any]) -> bytes:
 
 
 def append_record(path: str | Path, payload: dict[str, Any]) -> str:
+    """Append one record. Single-writer use is required; external anchoring is separate."""
+    if not isinstance(payload, dict):
+        raise TypeError("ledger payload must be a JSON object")
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     previous = GENESIS
@@ -27,6 +32,8 @@ def append_record(path: str | Path, payload: dict[str, Any]) -> str:
     envelope["record_hash"] = current
     with target.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(envelope, sort_keys=True, ensure_ascii=False) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
     return current
 
 
@@ -40,14 +47,30 @@ def verify_ledger(path: str | Path) -> dict[str, Any]:
         for line_number, line in enumerate(handle, start=1):
             try:
                 envelope = json.loads(line)
+                if not isinstance(envelope, dict):
+                    raise TypeError("record envelope is not an object")
                 claimed = envelope.pop("record_hash")
+                if not isinstance(claimed, str) or len(claimed) != 64:
+                    raise ValueError("record hash has invalid format")
+                payload = envelope.get("payload")
+                if not isinstance(payload, dict):
+                    raise TypeError("record payload is not an object")
                 if envelope.get("previous_hash") != previous:
-                    return {"valid": False, "records": count, "last_hash": previous, "error": f"chain break at line {line_number}"}
+                    return {
+                        "valid": False, "records": count, "last_hash": previous,
+                        "error": f"chain break at line {line_number}",
+                    }
                 actual = hashlib.sha256(_canonical(envelope)).hexdigest()
-                if actual != claimed:
-                    return {"valid": False, "records": count, "last_hash": previous, "error": f"record hash mismatch at line {line_number}"}
+                if not hmac.compare_digest(actual, claimed):
+                    return {
+                        "valid": False, "records": count, "last_hash": previous,
+                        "error": f"record hash mismatch at line {line_number}",
+                    }
                 previous = claimed
                 count += 1
-            except (json.JSONDecodeError, KeyError, TypeError):
-                return {"valid": False, "records": count, "last_hash": previous, "error": f"invalid record at line {line_number}"}
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+                return {
+                    "valid": False, "records": count, "last_hash": previous,
+                    "error": f"invalid record at line {line_number}",
+                }
     return {"valid": True, "records": count, "last_hash": previous}
