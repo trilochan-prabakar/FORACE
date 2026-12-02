@@ -132,7 +132,12 @@ def _scan_regular_at(directory_fd, name):
             digest.update(chunk)
             bytes_read += len(chunk)
             if snapshot_bytes is not None:
-                snapshot_bytes.extend(chunk)
+                # A file can grow after the initial fstat. Keep snapshot memory
+                # bounded even while the full content is still hashed.
+                if bytes_read <= MAX_SNAPSHOT_SIZE:
+                    snapshot_bytes.extend(chunk)
+                else:
+                    snapshot_bytes = None
         after = os.fstat(fd)
         identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns,
                            before.st_ctime_ns, before.st_mode, before.st_uid, before.st_gid)

@@ -72,7 +72,7 @@ The project aims to:
 - Watchdog events with debouncing and independent periodic full reconciliation
   (`--interval`, 30 seconds by default).
 - HMAC-SHA256 baseline authentication using a 32-byte, owner-only key.
-- SQLite findings linked to their originating scan through `scan_id`, with sequential SHA-256 hash-chained audit records.
+- SQLite findings linked to their originating scan through `scan_id`, with sequential SHA-256 hash-chained audit records and optional detached audit checkpoints.
 - V2 scan lifecycle history with per-file SHA-256/metadata observations, explicit partial/failed scan states, and audit-linked manifest verification. Scan observations, findings, and their audit events are committed atomically.
 - V3 evidence-centric investigation cases grouping scans, findings and analyst notes; deterministic cross-scan comparison; chronological case timelines; and verified JSON, HTML and CSV exports with a detached SHA-256 manifest digest.
 - Streamlit dashboard views for system status, findings, ATT&CK links, audit
@@ -255,7 +255,7 @@ and Demo / About. The command binds the server to localhost. See
 
 ## Testing
 
-GitHub Actions runs the full test suite on Python 3.11 and 3.12. The latest successful run and exact test counts are linked from the repository's Actions tab; do not treat an older test count as the current result. See [the V2 validation report](docs/final-test-report.md) and [changelog](CHANGELOG.md).
+GitHub Actions runs the full test suite on Python 3.11 and 3.12 across Ubuntu 22.04 and 24.04, then smoke-tests that Streamlit starts and serves its localhost health endpoint. The latest successful run and exact test counts are linked from the repository's Actions tab; do not treat an older test count as the current result. See [the V2 validation report](docs/final-test-report.md) and [changelog](CHANGELOG.md).
 
 Run the full suite from the project root:
 
@@ -308,7 +308,7 @@ See [evaluation methodology and results](docs/phase4-evaluation.md).
 | `venv/bin/python -B -m forace rebaseline` | Create a separately reviewed recovery trust bundle | `--source-baseline`, `--source-signature`, `--recovery-dir`, `--bundle-name` |
 | `venv/bin/python -B -m forace verify` | Compare authenticated baseline to current lab | `--lab`, `--mode smart\|hash-only`, storage options |
 | `venv/bin/python -B -m forace watch` | Watch events and reconcile periodically | `--lab`, `--mode`, `--debounce`, `--interval`, storage options |
-| `venv/bin/python -B -m forace verify-log` | Read-only audit-chain check | `--db` |
+| `venv/bin/python -B -m forace verify-log` | Read-only audit-chain check | `--db` |\n| `venv/bin/python -B -m forace checkpoint-audit --output PATH` | Create a detached checkpoint of the current verified audit-chain head | `--db` |\n| `venv/bin/python -B -m forace verify-audit-checkpoint --checkpoint PATH` | Verify the database against a separately retained checkpoint | `--db` |
 | `venv/bin/python -B -m forace report` | Print stored finding rows as JSON | `--db` |
 | `venv/bin/python -B -m forace history` | List recent scan observations and verification status | `--limit`, `--db` |
 | `venv/bin/python -B -m forace verify-evidence` | Verify scan manifests against the audit chain | `--db` |
@@ -350,7 +350,7 @@ unchanged.
 
 ## V3 investigations
 
-FORACE V3 adds lightweight investigation cases over the existing V2 evidence ledger. Cases associate scans, findings and append-only analyst notes. The timeline reconstructs only transitions observable between recorded scans; paths affected by scanner errors remain unknown rather than being labelled deleted. Verified cases can be exported as JSON, HTML and CSV with a SHA-256 manifest and detached manifest digest. Keep the detached digest separately if you need to detect replacement of the package and its manifest. This is not a digital signature or external trust anchor. See [V3 investigation documentation](docs/v3-investigations.md).
+FORACE V3 adds lightweight investigation cases over the existing V2 evidence ledger. Cases associate scans, findings and append-only analyst notes. The timeline reconstructs only transitions observable between recorded scans; paths affected by scanner errors remain unknown rather than being labelled deleted. Verified cases can be exported as JSON, HTML and CSV with a SHA-256 manifest and detached manifest digest. Keep the detached digest separately if you need to detect replacement of the package and its manifest. Optional audit checkpoints also anchor a verified audit-chain prefix; retain each checkpoint outside the database directory. See [V3 investigation documentation](docs/v3-investigations.md).
 
 ## Security model
 
@@ -358,7 +358,7 @@ FORACE assumes a trusted local operating system and one operator working within 
 
 HMAC-SHA256 authenticates the selected baseline using a locally stored, owner-only key. The SQLite audit log uses sequential SHA-256 hash chaining to make unauthorized changes detectable during verification.
 
-These mechanisms provide tamper evidence, not complete tamper prevention. An attacker with sufficient access to the local machine may modify the database, key, and audit records. The audit chain currently has no independent external trust anchor.
+These mechanisms provide tamper evidence, not complete tamper prevention. An attacker with sufficient access to the local machine may modify the database, key, and audit records. The audit chain supports optional detached checkpoints. A checkpoint detects replacement or rewriting of its anchored history only when the checkpoint itself is retained separately in storage the database attacker cannot rewrite.
 
 The dashboard's status, findings, history and evaluation views inspect stored data
 read-only. Its Investigations workspace deliberately performs database writes
@@ -371,7 +371,7 @@ text fixtures and do not execute attack payloads.
 
 - This is a local, single-user lab tool, not an enterprise endpoint security product. It monitors the controlled `lab/` directory, not a complete production host.
 - Detection is limited to exactly R01–R12 and the supported syntax described in [Phase 2 detection notes](docs/phase2-detection.md). The sudoers analyzer recognizes include directives but is not a complete sudoers policy parser; aliases, nested include expansion, and full policy precedence are out of scope.
-- The audit log uses an **unkeyed SHA-256 hash chain**. Audit records do not have individual HMAC authentication or an external trusted checkpoint. It detects accidental edits and many unsophisticated tampering attempts, but a capable attacker who can rewrite the database and recompute the chain can defeat it.
+- The audit log uses an **unkeyed SHA-256 hash chain**. Optional detached checkpoints anchor a chain prefix, but they are not digital signatures. A checkpoint stored beside the database provides no independent protection; retain it separately. Without a protected checkpoint, an attacker who can rewrite the database and recompute the chain can defeat local verification.
 - The baseline is HMAC-authenticated with an owner-only local key. The threat model is single-user: an attacker who can edit the key, baseline, and database together can defeat the local trust model.
 - Monitoring uses a watchdog thread plus periodic reconciliation. Thread scheduling, event delivery, debounce, and heartbeat edge cases can delay or miss transient changes; periodic scans reduce but do not eliminate this limitation.
 - Only six configuration/content types receive semantic analysis: SSH daemon configuration, authorized keys, crontab, passwd, sudoers, and systemd service files. Other files receive generic integrity findings.

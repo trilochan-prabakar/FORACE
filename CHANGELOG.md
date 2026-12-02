@@ -2,6 +2,18 @@
 
 All notable FORACE changes are documented here.
 
+## Unreleased — V3 hardening
+
+### Security and reliability
+- Bound scanner text-snapshot memory even when a file grows while being read.
+- Reject symbolic links and non-regular files when loading baseline and detached-signature trust material.
+- Add detached audit-chain checkpoints that detect rewriting or truncation of an anchored prefix when retained separately from the database.
+- Tighten investigation-export verification by validating the exact detached digest format and manifest file metadata.
+
+### Validation
+- Add regression tests for file-growth snapshot bounds, trust-file symlink rejection, audit checkpoint creation/verification/tampering, CLI checkpoint commands, and malformed export digests.
+- Expand CI to Ubuntu 22.04 and 24.04 with Python 3.11 and 3.12.
+
 ## 3.0.0 — 2026-12-02
 
 ### Added

@@ -89,10 +89,29 @@ record hashes, and the AUTOINCREMENT high-water mark to detect trailing row
 deletion. Verification opens the database read-only and does not repair it.
 
 This is **tamper-evident**, not tamper-proof. A local privileged attacker who
-can rewrite every database record can construct a replacement chain. An
-external append-only service, signed checkpoints, or hardware-backed anchor
-would be needed to detect full-file replacement; those are outside project
-scope.
+can rewrite every database record can construct a replacement chain. FORACE
+supports detached checkpoints to anchor a verified prefix; the checkpoint
+must be retained outside the database directory and protected from the same
+attacker. A checkpoint stored beside the database is not an independent trust
+anchor. Checkpoints are SHA-256 digests, not digital signatures, and do not
+provide trusted timestamps.
+
+## Detached audit checkpoints
+
+Create a checkpoint after verifying the audit chain:
+
+```bash
+python -m forace checkpoint-audit --db data/forace.db --output /mnt/secure-evidence/forace-audit-2026-12-02.json
+python -m forace verify-audit-checkpoint --db data/forace.db --checkpoint /mnt/secure-evidence/forace-audit-2026-12-02.json
+```
+
+The checkpoint records the number of audit rows and the hash at that sequence
+position. Verification checks the current chain and compares the saved prefix
+hash. New records appended after the checkpoint are allowed; a database
+shorter than the checkpoint or a rewritten checkpoint prefix is rejected.
+Keep the checkpoint in read-only, offline, or otherwise separately controlled
+storage. If an attacker can replace both the database and its retained
+checkpoint, this mechanism cannot establish which history is authentic.
 
 ## Linux permissions and SUID/SGID
 
@@ -133,7 +152,7 @@ temporary SQLite file, which is discarded by default.
 
 ## Known limitations
 
-The audit log is an unkeyed SHA-256 hash chain; audit records do not have per-record HMACs or an external trusted checkpoint. A privileged or same-user attacker able to rewrite the database and recompute the chain can defeat this evidence. The baseline HMAC key is owner-only, but the local threat model assumes an attacker cannot simultaneously replace the key, baseline, and database. Monitoring thread scheduling, watchdog event delivery, debounce, and heartbeat edge cases remain limitations. Semantic analysis covers six supported file types only: SSH daemon configuration, authorized keys, crontab, passwd, sudoers, and systemd service files. Linux/WSL is supported; the dashboard has no authentication and must remain localhost-only.
+The audit log is an unkeyed SHA-256 hash chain. Detached SHA-256 checkpoints can anchor a chain prefix only when retained separately from the database. They are not signatures or trusted timestamps; a privileged attacker who can replace both the database and checkpoint can defeat this evidence. The baseline HMAC key is owner-only, but the local threat model assumes an attacker cannot simultaneously replace the key, baseline, and database. Monitoring thread scheduling, watchdog event delivery, debounce, and heartbeat edge cases remain limitations. Semantic analysis covers six supported file types only: SSH daemon configuration, authorized keys, crontab, passwd, sudoers, and systemd service files. Linux/WSL is supported; the dashboard has no authentication and must remain localhost-only.
 
 ## V3 investigation and export controls
 

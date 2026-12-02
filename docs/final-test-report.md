@@ -1,5 +1,34 @@
 # Phase 6 final audit and verification report
 
+## FORACE V3 hardening CI verification — 2026-12-02
+
+The V3 hardening branch was validated on commit
+`9ab71029a2b2012c59937188e267367b1dd573fd` by GitHub Actions run
+[#100](https://github.com/trilochan-prabakar/FORACE/actions/runs/46901773504).
+
+| Platform | Python 3.11 | Python 3.12 |
+|---|---:|---:|
+| Ubuntu 22.04 | **245 passed** | **245 passed** |
+| Ubuntu 24.04 | **245 passed** | **245 passed** |
+
+All four jobs passed dependency installation, `pip check`, Python compilation,
+the complete pytest suite, and a localhost Streamlit HTTP health-endpoint smoke
+test. The smoke test confirms the dashboard process starts and serves its
+health endpoint in these CI environments; it does not establish production
+deployment readiness or test every Linux distribution.
+
+The new regression coverage includes bounded scanner snapshots during file
+growth, no-follow reads for baseline/signature trust files, detached audit
+checkpoint creation and prefix-tampering detection, CLI checkpoint round trips,
+and strict detached export-manifest validation. Existing V1/V2/V3 regression
+coverage remains enabled.
+
+Detection evaluation remains limited to the documented synthetic corpus
+(20 attack and 10 benign scenarios). The 245 passing tests are software
+regression evidence, not real-world detection-rate evidence.
+
+---
+
 ## FORACE V2 hardening CI verification — 2026-11-27
 
 The hardened V2 branch was validated on commit

@@ -4,6 +4,7 @@ import hashlib
 import html
 import json
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -205,7 +206,11 @@ def verify_export(output_dir):
         return {"status": "invalid", "valid": False,
                 "message": "Export directory, manifest.json, or manifest.sha256 is missing"}
     try:
-        expected_manifest = detached_path.read_text(encoding="ascii").split()[0]
+        detached_text = detached_path.read_text(encoding="ascii")
+        if re.fullmatch(r"[0-9a-f]{64}  manifest\.json\n?", detached_text) is None:
+            return {"status": "invalid", "valid": False,
+                    "message": "Detached manifest digest is malformed"}
+        expected_manifest = detached_text[:64]
         actual_manifest = _sha256(manifest_path)
         if expected_manifest != actual_manifest:
             return {"status": "invalid", "valid": False,
@@ -225,6 +230,13 @@ def verify_export(output_dir):
         for name, metadata in file_entries.items():
             if not isinstance(metadata, dict):
                 return {"status": "invalid", "valid": False, "message": "Malformed file metadata"}
+            digest_value = metadata.get("sha256")
+            size_value = metadata.get("size_bytes")
+            if (not isinstance(digest_value, str)
+                    or re.fullmatch(r"[0-9a-f]{64}", digest_value) is None
+                    or type(size_value) is not int or size_value < 0):
+                return {"status": "invalid", "valid": False,
+                        "message": f"Malformed size or SHA-256 metadata for {name}"}
             if Path(name).name != name:
                 return {"status": "invalid", "valid": False,
                         "message": "Manifest contains an unsafe file path"}
