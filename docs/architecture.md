@@ -14,7 +14,7 @@
 | Storage | SQLite finding rows and sequential hash-chained audit entries | `forace/store.py` |
 | Evaluation | Fresh isolated scenario copies, smart/hash-only comparisons, metrics and CSV/report | `attacks/`, `evaluate.py` |
 | Demo | End-to-end R01 demonstration with isolated tamper simulation | `demo.py` |
-| Dashboard | Read-only status, finding, audit-event, per-scan file-observation, scanner-error, and evaluation views | `dashboard.py`, `forace/dashboard_data.py`, `forace/observations.py` |
+| Dashboard | Read-only status, finding, audit-event, scan-history, and evaluation views; explicit V3 investigation actions write case evidence and exports | `dashboard.py`, `forace/dashboard_data.py`, `forace/observations.py`, `forace/dashboard_investigations.py` |
 
 ## Data flow
 
@@ -37,12 +37,18 @@ flowchart TD
   Tx --> Observations[file_observations + observation_errors]
   Tx --> Findings[findings linked by scan_id]
   Tx --> Audit[audit_log hash chain]
-  Runs --> Dashboard[Read-only Streamlit dashboard]
+  Runs --> Dashboard[Streamlit dashboard]
   Observations --> Dashboard
   Findings --> Dashboard
   Audit --> Dashboard
   CSV[results.csv] --> Eval[Metrics recalculated by evaluate.py]
   Eval --> Dashboard
+  Dashboard -->|explicit case actions| CaseTx[V3 case transaction]
+  CaseTx --> Cases[investigations + associations + notes]
+  CaseTx --> Audit
+  Cases --> Timeline[Comparison and case timeline]
+  Timeline --> Export[JSON / HTML / CSV + manifest]
+  Export --> Digest[Detached SHA-256 digest]
 ```
 
 ### Initialization
@@ -107,10 +113,17 @@ copies the source lab, marks the copy, creates a new baseline and HMAC key,
 authenticates them, applies one safe simulator, and compares both modes from
 the same scan. Temporary scenario copies are removed after each run.
 
-The dashboard uses SQLite read-only URI connections, verifies rather than
-repairs the baseline and audit chain, and recalculates metrics from
-`results.csv`. An empty audit chain is shown as empty, not verified. A missing
-or invalid data source never produces invented findings.
+The dashboard's status, findings, audit, scan-history and evaluation data
+inspection paths use SQLite read-only connections and verification-only logic;
+metrics are recalculated from `results.csv`. An empty audit chain is shown as
+empty, not verified. A missing or invalid data source never produces invented
+findings. The V3 Investigations workspace is a separate, explicitly write-capable
+workflow: it first inspects schema availability read-only, then writes case
+creation/updates, scan and finding associations, and analyst notes only when the
+operator submits those actions. Each case mutation and its audit event share a
+transaction. Export actions write evidence files to the selected output
+directory. The dashboard does not run schema migrations; initialize or migrate
+the V3 schema with `python -m forace case-list --db <database-path>`.
 
 ## Workspace file layout
 
@@ -138,7 +151,7 @@ monitor. The modules are:
 
 | Module | Responsibility |
 |---|---|
-| `forace/investigations.py` | Case lifecycle, scan/finding associations, notes, schema v4, audit consistency |
+| `forace/investigations.py` | Case lifecycle, scan/finding associations, notes, additive SQLite schema version 5, audit consistency |
 | `forace/investigation_analysis.py` | Path-scoped scan comparison and chronological case timeline |
 | `forace/investigation_evidence.py` | Source verification, JSON/HTML/CSV export, detached manifest digest, export verification |
 | `forace/dashboard_investigations.py` | Local Streamlit case workflow |
