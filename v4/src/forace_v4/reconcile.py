@@ -102,7 +102,8 @@ def reconcile(
     for left, right in paired:
         candidates = _interval_candidates(left, right, all_intervals, event_class)
         interval = candidates[0] if len(candidates) == 1 else None
-        directly_observed = bool(observed_paths and (left.entry.path in observed_paths or right.entry.path in observed_paths))\n        result = classify(\n            left, right, interval,\n            observed_change=directly_observed and coverage_established,\n            coverage_established=coverage_established,\n            event_class=event_class,\n        )
+        directly_observed = bool(observed_paths and (left.entry.path in observed_paths or right.entry.path in observed_paths))
+        result = classify(\n            left, right, interval,\n            observed_change=directly_observed and coverage_established,\n            coverage_established=coverage_established,\n            event_class=event_class,\n        )
         reason = "paired by namespace path" if left.entry.path == right.entry.path else "paired by unique strong object identity"
         if len(candidates) > 1:
             reason += "; multiple collector intervals overlap, so no interval was selected"
