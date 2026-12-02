@@ -24,6 +24,7 @@ def run_evaluation(scenarios: list[Scenario] | None = None) -> dict[str, Any]:
     cases = scenarios if scenarios is not None else default_scenarios()
     rows: list[dict[str, str | bool]] = []
     counts: Counter[str] = Counter()
+    confusion: dict[str, dict[str, int]] = {}
     for scenario in cases:
         result = classify(
             scenario.before,
@@ -33,14 +34,16 @@ def run_evaluation(scenarios: list[Scenario] | None = None) -> dict[str, Any]:
             coverage_established=(scenario.expected is EvidenceState.OBSERVED_MODIFIED),
             event_class=scenario.event_class,
         )
+        expected, predicted = scenario.expected.value, result.state.value
         correct = result.state is scenario.expected
-        counts[f"expected:{scenario.expected.value}"] += 1
-        counts[f"predicted:{result.state.value}"] += 1
+        counts[f"expected:{expected}"] += 1
+        counts[f"predicted:{predicted}"] += 1
         counts["correct" if correct else "incorrect"] += 1
+        confusion.setdefault(expected, {})[predicted] = confusion.setdefault(expected, {}).get(predicted, 0) + 1
         rows.append({
             "scenario": scenario.name,
-            "expected": scenario.expected.value,
-            "predicted": result.state.value,
+            "expected": expected,
+            "predicted": predicted,
             "correct": correct,
             "reason": result.reason,
         })
@@ -51,7 +54,9 @@ def run_evaluation(scenarios: list[Scenario] | None = None) -> dict[str, Any]:
         "correct": counts["correct"],
         "incorrect": counts["incorrect"],
         "accuracy": (counts["correct"] / total) if total else 0.0,
+        "abstentions": counts[f"predicted:{EvidenceState.UNATTRIBUTABLE.value}"],
         "counts": dict(sorted(counts.items())),
+        "confusion_matrix": confusion,
         "rows": rows,
         "warning": "Synthetic scenario accuracy is a harness check, not empirical evidence of real-world performance.",
     }
@@ -99,7 +104,7 @@ def compare_baselines(scenarios: list[Scenario] | None = None) -> dict[str, Any]
         "proposed": _proposed,
     }
     rows = []
-    summary = {name: {"correct": 0, "false_attributions": 0} for name in methods}
+    summary = {name: {"correct": 0, "false_attributions": 0, "abstentions": 0} for name in methods}
     for scenario in cases:
         row: dict[str, Any] = {"scenario": scenario.name, "expected": scenario.expected.value}
         for name, method in methods.items():
@@ -114,6 +119,7 @@ def compare_baselines(scenarios: list[Scenario] | None = None) -> dict[str, Any]
             row[f"{name}_false_attribution"] = false_attribution
             summary[name]["correct"] += int(correct)
             summary[name]["false_attributions"] += int(false_attribution)
+            summary[name]["abstentions"] += int(prediction is EvidenceState.UNATTRIBUTABLE)
         rows.append(row)
     return {
         "scenario_count": len(rows),
@@ -123,8 +129,8 @@ def compare_baselines(scenarios: list[Scenario] | None = None) -> dict[str, Any]
     }
 
 
-# Backward-compatible function name used by early V4 tests and scripts.
 def compare_path_only(scenarios: list[Scenario] | None = None) -> dict[str, Any]:
+    """Compatibility wrapper retained for early V4 tests."""
     comparison = compare_baselines(scenarios)
     path = comparison["summary"]["path_only"]
     proposed = comparison["summary"]["proposed"]
