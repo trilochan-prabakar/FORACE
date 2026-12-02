@@ -155,7 +155,8 @@ def export_investigation(db_path, investigation_id, output_dir):
     temporary = Path(tempfile.mkdtemp(prefix=".forace-export-", dir=destination.parent))
     try:
         (temporary / "case.json").write_text(
-            json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+            json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "
+",
             encoding="utf-8",
         )
         (temporary / "report.html").write_text(
@@ -175,11 +176,13 @@ def export_investigation(db_path, investigation_id, output_dir):
         }
         manifest_path = temporary / "manifest.json"
         manifest_path.write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            json.dumps(manifest, indent=2, sort_keys=True) + "
+", encoding="utf-8"
         )
         detached = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
         (temporary / "manifest.sha256").write_text(
-            detached + "  manifest.json\n", encoding="ascii"
+            detached + "  manifest.json
+", encoding="ascii"
         )
         if destination.exists():
             destination.rmdir()
@@ -200,7 +203,8 @@ def verify_export(output_dir):
     directory = Path(output_dir)
     manifest_path = directory / "manifest.json"
     detached_path = directory / "manifest.sha256"
-    if (directory.is_symlink() or manifest_path.is_symlink() or detached_path.is_symlink()\n            or not directory.is_dir() or not manifest_path.is_file() or not detached_path.is_file()):
+    if (directory.is_symlink() or manifest_path.is_symlink() or detached_path.is_symlink()
+            or not directory.is_dir() or not manifest_path.is_file() or not detached_path.is_file()):
         return {"status": "invalid", "valid": False,
                 "message": "Export directory, manifest.json, or manifest.sha256 is missing"}
     try:
@@ -224,7 +228,10 @@ def verify_export(output_dir):
                 return {"status": "invalid", "valid": False,
                         "message": "Manifest contains an unsafe file path"}
             path = directory / name
-            if path.is_symlink():\n                results[name] = {"status": "invalid", "reason": "symbolic link is not allowed"}\n                continue\n            if not path.is_file():
+            if path.is_symlink():
+                results[name] = {"status": "invalid", "reason": "symbolic link is not allowed"}
+                continue
+            if not path.is_file():
                 results[name] = {"status": "missing"}
                 continue
             digest = _sha256(path)
