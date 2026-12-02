@@ -25,7 +25,7 @@ def _demo(output: str) -> int:
             scenario.interval,
             observed_change=observed,
             coverage_established=observed,
-            event_class="close_write",
+            event_class=scenario.event_class,
         )
         payload = {
             "scenario": scenario.name,
