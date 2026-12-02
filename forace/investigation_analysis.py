@@ -6,7 +6,7 @@ claims to recover transient states between scans.
 import sqlite3
 from pathlib import Path
 
-from forace.investigations import get_investigation
+from forace.investigations import get_investigation, verify_investigations
 from forace.observations import verify_observation_history
 from forace.store import get_connection
 
@@ -44,8 +44,6 @@ def _compare_loaded(before, after):
     after_row, after_files, after_errors = after
     changes, gaps = [], []
     paths = sorted(set(before_files) | set(after_files))
-    before_complete = before_row["status"] == "completed"
-    after_complete = after_row["status"] == "completed"
     for path in paths:
         old, new = before_files.get(path), after_files.get(path)
         old_blocked = before_row["status"] == "failed" or _path_blocked(path, before_errors)
@@ -127,6 +125,9 @@ def build_timeline(db_path, investigation_id):
     verification = verify_observation_history(db_path)
     if verification["status"] not in {"valid", "empty"}:
         raise RuntimeError(f"Observation history is not verified: {verification['message']}")
+    case_integrity = verify_investigations(db_path)
+    if case_integrity["status"] != "valid":
+        raise RuntimeError(f"Investigation records are not verified: {case_integrity['message']}")
     case = get_investigation(db_path, investigation_id)
     connection = get_connection(db_path)
     try:
