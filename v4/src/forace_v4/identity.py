@@ -1,26 +1,19 @@
-"""Filesystem identity acquisition.
-
-FS_IOC_GETVERSION is a Linux ioctl and is not a portable inode-generation API.
-Failure is represented as generation=None; callers must abstain from durable
-cross-gap identity claims in that case.
-"""
+"""Filesystem identity acquisition with a best-effort Linux inode generation."""
 from __future__ import annotations
 
 import array
-import fcntl
+import ctypes
 import os
 import platform
 from pathlib import Path
 
 from .models import ObjectIdentity
 
-# Linux uapi: _IOR('v', 1, long). Kernel handlers commonly write an int value
-# through the supplied pointer; array('i') gives an appropriately sized buffer.
-FS_IOC_GETVERSION = 0x80087601
+# Linux _IOR('v', 1, long), with the ABI-native size of C long.
+FS_IOC_GETVERSION = (2 << 30) | (ctypes.sizeof(ctypes.c_long) << 16) | (ord("v") << 8) | 1
 
 
 def _mount_id(fd: int) -> int | None:
-    """Read Linux mount ID from fdinfo when available."""
     try:
         with open(f"/proc/self/fdinfo/{fd}", "r", encoding="ascii") as handle:
             for line in handle:
@@ -32,7 +25,6 @@ def _mount_id(fd: int) -> int | None:
 
 
 def _filesystem_type(mount_id: int | None) -> str:
-    """Resolve the fd's filesystem type from mountinfo when available."""
     if mount_id is None or platform.system() != "Linux":
         return "unknown"
     try:
@@ -50,10 +42,11 @@ def _filesystem_type(mount_id: int | None) -> str:
 
 
 def inode_generation(fd: int) -> int | None:
-    """Return inode generation if FS_IOC_GETVERSION is supported."""
+    """Return inode generation if FS_IOC_GETVERSION is supported; otherwise None."""
     if platform.system() != "Linux":
         return None
-    value = array.array("i", [0])
+    import fcntl
+    value = array.array("l", [0])
     try:
         fcntl.ioctl(fd, FS_IOC_GETVERSION, value, True)
         return int(value[0]) & 0xFFFFFFFF
@@ -66,11 +59,8 @@ def identity_from_fd(fd: int, filesystem: str | None = None) -> ObjectIdentity:
     mount_id = _mount_id(fd)
     fs_type = filesystem or _filesystem_type(mount_id)
     return ObjectIdentity(
-        device=st.st_dev,
-        inode=st.st_ino,
-        generation=inode_generation(fd),
-        mount_id=mount_id,
-        filesystem=fs_type,
+        device=st.st_dev, inode=st.st_ino, generation=inode_generation(fd),
+        mount_id=mount_id, filesystem=fs_type,
     )
 
 
