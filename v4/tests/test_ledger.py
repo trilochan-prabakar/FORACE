@@ -31,3 +31,28 @@ def test_invalid_ledger_cannot_be_extended(tmp_path):
         pass
     else:
         raise AssertionError("append must refuse an invalid ledger")
+
+
+def test_non_object_json_record_is_rejected(tmp_path):
+    path = tmp_path / "ledger.jsonl"
+    path.write_text("[]\\n")
+    result = verify_ledger(path)
+    assert result["valid"] is False
+    assert "invalid record" in result["error"]
+
+
+def test_non_object_payload_is_rejected(tmp_path):
+    path = tmp_path / "ledger.jsonl"
+    path.write_text('{"previous_hash":"' + "0" * 64 + '","payload":[],"record_hash":"' + "0" * 64 + '"}\\n')
+    result = verify_ledger(path)
+    assert result["valid"] is False
+
+
+def test_non_object_payload_cannot_be_appended(tmp_path):
+    path = tmp_path / "ledger.jsonl"
+    try:
+        append_record(path, ["not", "an", "object"])
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("non-object payload must be rejected")
